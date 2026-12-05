@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>積木式通用戰情室 v3.0</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root { --bg:#0b1120; --card:#1e293b; --border:#334155; --text:#f8fafc; --sub:#94a3b8; --accent:#38bdf8; --green:#10b981; --yellow:#f59e0b; --red:#ef4444; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:sans-serif; }
+    body { background:var(--bg); color:var(--text); padding:14px; padding-bottom:60px; max-width:1100px; margin:0 auto; }
+    .header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:12px; }
+    .header h1 { font-size:1.15rem; }
+    .sub { font-size:0.75rem; color:var(--sub); margin-top:3px; }
+    .toolbar { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { background:var(--card); border:1px solid var(--border); color:var(--text); padding:7px 11px; border-radius:8px; font-size:0.78rem; font-weight:600; cursor:pointer; }
+    .btn-primary { background:var(--accent); color:#0f172a; border-color:var(--accent); }
+    .btn-export { background:rgba(16,185,129,0.15); color:var(--green); border-color:var(--green); }
+    .btn-sm { padding:4px 8px; font-size:0.72rem; border-radius:6px; }
+    .btn-danger { background:rgba(239,68,68,0.15); color:var(--red); border-color:rgba(239,68,68,0.4); }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:16px; }
+    .kpi-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .kpi-title { font-size:0.75rem; color:var(--sub); margin-bottom:4px; }
+    .kpi-val { font-size:1.25rem; font-weight:800; }
+    .kpi-sub { font-size:0.7rem; color:var(--sub); margin-top:4px; }
+    .charts-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin-bottom:18px; }
+    .charts-grid.empty { display:none; }
+    .chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; align-items:center; gap:14px; }
+    .donut-wrap { position:relative; width:110px; height:110px; flex-shrink:0; }
+    .donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none; }
+    .donut-center span { font-size:0.65rem; color:var(--sub); }
+    .donut-center b { font-size:0.88rem; }
+    .legend-list { flex:1; display:flex; flex-direction:column; gap:5px; font-size:0.78rem; max-height:130px; overflow-y:auto; }
+    .legend-item { display:flex; justify-content:space-between; align-items:center; }
+    .dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:6px; }
+    .section-header { display:flex; justify-content:space-between; align-items:center; margin:14px 0 10px; }
+    .section-title { font-size:0.95rem; font-weight:700; color:var(--accent); }
+    .sort-btn { background:var(--card); border:1px solid var(--border); color:var(--sub); padding:4px 9px; border-radius:6px; font-size:0.72rem; cursor:pointer; }
+    .sort-btn.active { border-color:var(--accent); color:var(--accent); }
+    .store-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; }
+    .store-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; }
+    .store-top { display:flex; justify-content:space-between; margin-bottom:8px; font-weight:700; }
+    .bar-bg { width:100%; height:11px; background:#0f172a; border-radius:6px; overflow:hidden; margin-bottom:10px; }
+    .bar-fill { height:100%; border-radius:6px; transition:width 0.4s; }
+    .store-metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(85px, 1fr)); gap:6px; font-size:0.72rem; color:var(--sub); background:rgba(11,17,32,0.6); padding:8px; border-radius:8px; }
+    .store-metrics div span { display:block; color:var(--text); font-weight:700; font-size:0.85rem; margin-top:2px; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:100; display:none; justify-content:flex-end; }
+    .modal-backdrop.open { display:flex; }
+    .drawer { width:100%; max-width:460px; background:#1e293b; height:100%; padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+    .drawer-header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; }
+    .cfg-section { background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .cfg-sec-head { display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; font-weight:700; color:var(--accent); }
+    .item-box { background:#1e293b; border:1px solid #334155; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px; }
+    .item-row { display:flex; gap:6px; align-items:center; }
+    input, select { background:#0f172a; border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:0.8rem; width:100%; }
+    label.mini { font-size:0.7rem; color:var(--sub); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>📊 <span id="ui-title">門市部門績效戰情室</span></h1>
+      <div class="sub" id="ui-subtitle">已載入：12333.xls（共偵測到 17 個完整欄位）</div>
+    </div>
+    <div class="toolbar">
+      <label class="btn btn-primary">📂 匯入 Excel<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelUpload(event)"></label>
+      <button class="btn" onclick="openSettings()">⚙️ 齒輪設定</button>
+      <button class="btn btn-export" onclick="exportStandaloneHTML()">💾 匯出獨立頁</button>
+    </div>
+  </div>
+  <div class="kpi-grid" id="kpi-container"><div class="kpi-card"><div class="kpi-title">月累計總銷售</div><div class="kpi-val" style="color:var(--text)">217,364</div><div class="kpi-sub">加總：月累計銷售金額</div></div><div class="kpi-card"><div class="kpi-title">總庫存金額</div><div class="kpi-val" style="color:var(--text)">6,931,695</div><div class="kpi-sub">加總：庫存金額</div></div><div class="kpi-card"><div class="kpi-title">達標部門數</div><div class="kpi-val" style="color:var(--accent)">0 / 8</div><div class="kpi-sub">達標 ≥ 100%</div></div><div class="kpi-card"><div class="kpi-title">達成率最高部門</div><div class="kpi-val" style="color:var(--green)">andy</div><div class="kpi-sub">8.1%</div></div></div>
+  <div class="charts-grid" id="charts-container"><div class="chart-card"><div class="donut-wrap"><svg viewBox="0 0 36 36" style="width:100%;height:100%;transform:rotate(-90deg)"><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#0f172a" stroke-width="3.8"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#38bdf8" stroke-width="3.8" stroke-dasharray="20.966208900233703 79.03379109976629" stroke-dashoffset="100"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#10b981" stroke-width="3.8" stroke-dasharray="26.671304756818724 73.32869524318127" stroke-dashoffset="79.03379109976629"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#f59e0b" stroke-width="3.8" stroke-dasharray="0.1308137398521364 99.86918626014787" stroke-dashoffset="52.36248634294758"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#a855f7" stroke-width="3.8" stroke-dasharray="8.727530168000118 91.27246983199989" stroke-dashoffset="52.23167260309544"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#ec4899" stroke-width="3.8" stroke-dasharray="2.852425443517371 97.14757455648262" stroke-dashoffset="43.50414243509532"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#6366f1" stroke-width="3.8" stroke-dasharray="5.851832617205681 94.14816738279431" stroke-dashoffset="40.65171699157795"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#14b8a6" stroke-width="3.8" stroke-dasharray="19.79868402357587 80.20131597642413" stroke-dashoffset="34.79988437437227"></circle><circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#f43f5e" stroke-width="3.8" stroke-dasharray="15.001200350796399 84.9987996492036" stroke-dashoffset="15.001200350796395"></circle></svg><div class="donut-center"><span>各部門銷售佔比</span><b>21.7萬</b></div></div><div class="legend-list"><div class="legend-item"><span><i class="dot" style="background:#38bdf8"></i>duck</span><b>21.0%</b></div><div class="legend-item"><span><i class="dot" style="background:#10b981"></i>fox</span><b>26.7%</b></div><div class="legend-item"><span><i class="dot" style="background:#a855f7"></i>candy</span><b>8.7%</b></div><div class="legend-item"><span><i class="dot" style="background:#ec4899"></i>jason</span><b>2.9%</b></div><div class="legend-item"><span><i class="dot" style="background:#6366f1"></i>pig</span><b>5.9%</b></div><div class="legend-item"><span><i class="dot" style="background:#14b8a6"></i>may</span><b>19.8%</b></div><div class="legend-item"><span><i class="dot" style="background:#f43f5e"></i>andy</span><b>15.0%</b></div></div></div></div>
+  <div class="section-header">
+    <div class="section-title">各單位／部門目標達成進度</div>
+    <div style="display:flex; gap:5px;">
+      <button class="sort-btn active" onclick="sortStores('rate', this)">依達成率</button>
+      <button class="sort-btn" onclick="sortStores('num', this)">依數值大小</button>
+    </div>
+  </div>
+  <div class="store-grid" id="store-list"><div class="store-card"><div class="store-top"><span>andy</span><span style="color:var(--red)">8.1%</span></div><div class="bar-bg"><div class="bar-fill" style="width:8.109607233297321%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>32,607.224</span></div><div>去年同期<span>35,861.716</span></div><div>成長比<span>-0.048</span></div><div>庫存金額<span>1,024,483.54</span></div></div></div><div class="store-card"><div class="store-top"><span>may</span><span style="color:var(--red)">7.4%</span></div><div class="bar-bg"><div class="bar-fill" style="width:7.417388625071024%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>43,035.231</span></div><div>去年同期<span>39,431.434</span></div><div>成長比<span>0.049</span></div><div>庫存金額<span>1,031,920.63</span></div></div></div><div class="store-card"><div class="store-top"><span>ant</span><span style="color:var(--red)">6.5%</span></div><div class="bar-bg"><div class="bar-fill" style="width:6.469581607653477%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>284.342</span></div><div>去年同期<span>251.861</span></div><div>成長比<span>0.069</span></div><div>庫存金額<span>7,497.792</span></div></div></div><div class="store-card"><div class="store-top"><span>duck</span><span style="color:var(--red)">6.0%</span></div><div class="bar-bg"><div class="bar-fill" style="width:5.995678098944704%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>45,573.011</span></div><div>去年同期<span>50,839.197</span></div><div>成長比<span>-0.055</span></div><div>庫存金額<span>1,741,569.836</span></div></div></div><div class="store-card"><div class="store-top"><span>pig</span><span style="color:var(--red)">5.7%</span></div><div class="bar-bg"><div class="bar-fill" style="width:5.670867828930826%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>12,719.783</span></div><div>去年同期<span>12,753.329</span></div><div>成長比<span>-0.001</span></div><div>庫存金額<span>471,253.909</span></div></div></div><div class="store-card"><div class="store-top"><span>fox</span><span style="color:var(--red)">5.7%</span></div><div class="bar-bg"><div class="bar-fill" style="width:5.665543070406008%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>57,973.841</span></div><div>去年同期<span>67,435.404</span></div><div>成長比<span>-0.075</span></div><div>庫存金額<span>1,803,575.051</span></div></div></div><div class="store-card"><div class="store-top"><span>candy</span><span style="color:var(--red)">4.7%</span></div><div class="bar-bg"><div class="bar-fill" style="width:4.659163709215466%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>18,970.517</span></div><div>去年同期<span>21,297.437</span></div><div>成長比<span>-0.058</span></div><div>庫存金額<span>496,420.848</span></div></div></div><div class="store-card"><div class="store-top"><span>jason</span><span style="color:var(--red)">4.6%</span></div><div class="bar-bg"><div class="bar-fill" style="width:4.627215158066561%;background:var(--red)"></div></div><div class="store-metrics"><div>月累計銷售<span>6,200.149</span></div><div>去年同期<span>6,450.945</span></div><div>成長比<span>-0.021</span></div><div>庫存金額<span>354,972.897</span></div></div></div></div>
+
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="drawer">
+      <div class="drawer-header"><h3>⚙️ 積木式版面與行列設定</h3><button class="btn btn-sm" onclick="closeSettings()">✕ 關閉</button></div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>1. 資料讀取模式與卡片標題</span></div>
+        <div><label class="mini">看板名稱</label><input type="text" id="cfg-title"></div>
+        <div class="item-row">
+          <div style="flex:1">
+            <label class="mini">Excel 讀取結構</label>
+            <select id="cfg-mode">
+              <option value="rows">同分頁多列（每列一張卡片）</option>
+              <option value="sheets">一店一分頁（取各頁最後一列）</option>
+            </select>
+          </div>
+          <div style="flex:1">
+            <label class="mini">卡片名稱對應欄位</label>
+            <select id="cfg-name-col"></select>
+          </div>
+        </div>
+        <div class="item-row">
+          <div style="flex:1"><label class="mini">血條分子 (實績或現成%)</label><select id="cfg-num"></select></div>
+          <div style="flex:1"><label class="mini">血條分母 (目標或選無)</label><select id="cfg-den"></select></div>
+        </div>
+        <div class="item-row">
+          <div style="flex:1"><label class="mini">紅燈 (&lt; %)</label><input type="number" id="cfg-red"></div>
+          <div style="flex:1"><label class="mini">綠燈 (≥ %)</label><input type="number" id="cfg-green"></div>
+        </div>
+      </div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>2. 頂部總覽框 (可增減)</span><button class="btn btn-sm btn-primary" onclick="addKpiItem()">+ 新增框框</button></div>
+        <div id="cfg-kpi-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>3. 圓餅圖 (刪光即隱藏)</span><button class="btn btn-sm btn-primary" onclick="addPieItem()">+ 新增圓餅圖</button></div>
+        <div id="cfg-pie-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>4. 卡片下方欄位 (可增減)</span><button class="btn btn-sm btn-primary" onclick="addMetricItem()">+ 新增欄位</button></div>
+        <div id="cfg-metric-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <button class="btn btn-primary" style="padding:12px;" onclick="saveSettings()">✅ 套用並永久記住設定</button>
+      <button class="btn btn-danger btn-sm" onclick="resetDefault()">↺ 恢復預設</button>
+    </div>
+  </div>
+<script>
+const PALETTE = ["#38bdf8", "#10b981", "#f59e0b", "#a855f7", "#ec4899", "#6366f1", "#14b8a6", "#f43f5e", "#84cc16"];
+let ALL_HEADERS = ["部門名稱","單日去年同期","單日銷售金額","單日成長比","單日部門達成率","單日SKU\nCODE 1","單日SKU\n有銷售","月累計去年同期","月累計銷售金額","月累計成長比","月累計部門達成率","庫存金額","庫存金額\n差異","庫存金額\n達成率","周轉天數","新品有效率","新品有效率 \n(全國)"];
+let RAW_WORKBOOK_SHEETS = {"寶雅文心山西店":[{"部門名稱":"duck","單日去年同期":7929.630395158484,"單日銷售金額":11033.432139274708,"單日成長比":0.20842074564304458,"單日部門達成率":0.46921772120693367,"單日SKU\nCODE 1":1400.411492027049,"單日SKU\n有銷售":43.13054405102318,"月累計去年同期":50839.19696740173,"月累計銷售金額":45573.010786357045,"月累計成長比":-0.05515659458345648,"月累計部門達成率":0.05995678098944704,"庫存金額":1741569.8356638225,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":82.00128128219222,"新品有效率":0,"新品有效率 \n(全國)":0.018849645177854576},{"部門名稱":"fox","單日去年同期":16493.972006475236,"單日銷售金額":15367.785578476296,"單日成長比":-0.036356741606370695,"單日部門達成率":0.4485576581306411,"單日SKU\nCODE 1":5223.0556369936585,"單日SKU\n有銷售":47.39035087087732,"月累計去年同期":67435.40433755347,"月累計銷售金額":57973.84091480493,"月累計成長比":-0.07470933256542736,"月累計部門達成率":0.056655430704060074,"庫存金額":1803575.0512577668,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":66.55948156022096,"新品有效率":0.050691701156264285,"新品有效率 \n(全國)":0.061980189228877755},{"部門名稱":"ant","單日去年同期":59.10481962547621,"單日銷售金額":74.01414349496571,"單日成長比":0.13431823305846377,"單日部門達成率":0.5324758524817677,"單日SKU\nCODE 1":6.9221860822629795,"單日SKU\n有銷售":2.1299034099270706,"月累計去年同期":251.8610782238761,"月累計銷售金額":284.34210522526394,"月累計成長比":0.06867024736022778,"月累計部門達成率":0.06469581607653477,"庫存金額":7497.79247879577,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":55.9099645105856,"新品有效率":0,"新品有效率 \n(全國)":0.5324758524817677},{"部門名稱":"candy","單日去年同期":5064.910308806574,"單日銷售金額":5340.732800392129,"單日成長比":0.02899731829116437,"單日部門達成率":0.3987711659235958,"單日SKU\nCODE 1":1607.0121227899747,"單日SKU\n有銷售":58.572343772994444,"月累計去年同期":21297.43667171326,"月累計銷售金額":18970.517196367935,"月累計成長比":-0.0581773501848968,"月累計部門達成率":0.046591637092154664,"庫存金額":496420.8475585222,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":55.9099645105856,"新品有效率":0.17268191895983723,"新品有效率 \n(全國)":0.15186211312780015},{"部門名稱":"jason","單日去年同期":2589.430070618836,"單日銷售金額":1909.9908828521006,"單日成長比":-0.13971605752965974,"單日部門達成率":0.4325301349709399,"單日SKU\nCODE 1":1543.6474963446444,"單日SKU\n有銷售":10.117041197153586,"月累計去年同期":6450.944952816615,"月累計銷售金額":6200.148826297703,"月累計成長比":-0.02070128984885784,"月累計部門達成率":0.04627215158066561,"庫存金額":354972.8971535605,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":125.1318253332154,"新品有效率":0.04755009362662185,"新品有效率 \n(全國)":0.043503277147760415},{"部門名稱":"pig","單日去年同期":4420.614527303635,"單日銷售金額":2944.591464224175,"單日成長比":-0.17779126271735254,"單日部門達成率":0.39658801492842055,"單日SKU\nCODE 1":3072.918144672281,"單日SKU\n有銷售":15.97427557445303,"月累計去年同期":12753.329142790817,"月累計銷售金額":12719.783164084465,"月累計成長比":-0.001400608688837684,"月累計部門達成率":0.056708678289308256,"庫存金額":471253.90886682394,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":78.80642616730161,"新品有效率":0.0355161393605339,"新品有效率 \n(全國)":0.030670609102949817},{"部門名稱":"may","單日去年同期":6211.330819199819,"單日銷售金額":14318.808149087214,"單日成長比":0.6950259176928764,"單日部門達成率":0.7399816921939125,"單日SKU\nCODE 1":1466.9709735872698,"單日SKU\n有銷售":55.377488658103836,"月累計去年同期":39431.43430383234,"月累計銷售金額":43035.23087342894,"月累計成長比":0.04866509891019408,"月累計部門達成率":0.07417388625071024,"庫存金額":1031920.6304065338,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":50.58520598576793,"新品有效率":0.11831613442144878,"新品有效率 \n(全國)":0.05548398382860019},{"部門名稱":"andy","單日去年同期":14179.831951589473,"單日銷售金額":10265.601959995998,"單日成長比":-0.14698573006359295,"單日部門達成率":0.658193401252713,"單日SKU\nCODE 1":588.918292844835,"單日SKU\n有銷售":11.714468754598888,"月累計去年同期":35861.71618879457,"月累計銷售金額":32607.223778426007,"月累計成長比":-0.0483228022742515,"月累計部門達成率":0.08109607233297321,"庫存金額":1024483.5401749209,"庫存金額\n差異":0,"庫存金額\n達成率":0,"周轉天數":66.55948156022096,"新品有效率":0,"新品有效率 \n(全國)":0.011501478413606181}]};
+const DEFAULT_CONFIG = {
+  title: "門市部門績效戰情室", mode: "rows", nameCol: "部門名稱", numField: "月累計部門達成率", denField: "NONE", redThreshold: 90, greenThreshold: 100,
+  kpis: [
+    { label: "月累計總銷售", type: "sum", fieldA: "月累計銷售金額", fieldB: "" },
+    { label: "總庫存金額", type: "sum", fieldA: "庫存金額", fieldB: "" },
+    { label: "達標部門數", type: "pass_count", fieldA: "", fieldB: "" },
+    { label: "達成率最高部門", type: "top_store", fieldA: "", fieldB: "" }
+  ],
+  pies: [{ label: "各部門銷售佔比", field: "月累計銷售金額" }],
+  metrics: [
+    { label: "月累計銷售", fieldA: "月累計銷售金額", fieldB: "NONE" },
+    { label: "去年同期", fieldA: "月累計去年同期", fieldB: "NONE" },
+    { label: "成長比", fieldA: "月累計成長比", fieldB: "NONE" },
+    { label: "庫存金額", fieldA: "庫存金額", fieldB: "NONE" }
+  ]
+};
+let CONFIG = {"title":"門市部門績效戰情室","mode":"rows","nameCol":"部門名稱","numField":"月累計部門達成率","denField":"NONE","redThreshold":90,"greenThreshold":100,"kpis":[{"label":"月累計總銷售","type":"sum","fieldA":"月累計銷售金額","fieldB":""},{"label":"總庫存金額","type":"sum","fieldA":"庫存金額","fieldB":""},{"label":"達標部門數","type":"pass_count","fieldA":"","fieldB":""},{"label":"達成率最高部門","type":"top_store","fieldA":"","fieldB":""}],"pies":[{"label":"各部門銷售佔比","field":"月累計銷售金額"}],"metrics":[{"label":"月累計銷售","fieldA":"月累計銷售金額","fieldB":"NONE"},{"label":"去年同期","fieldA":"月累計去年同期","fieldB":"NONE"},{"label":"成長比","fieldA":"月累計成長比","fieldB":"NONE"},{"label":"庫存金額","fieldA":"庫存金額","fieldB":"NONE"}]};
+    return { name: row._name || "未命名", raw: row, num, rate, metricValues };
+  });
+
+  document.getElementById("kpi-container").innerHTML = CONFIG.kpis.map(k => {
+    let val = "-", sub = "", color = "var(--text)";
+    if (k.type === "sum") { val = Math.round(list.reduce((s, x) => s + parseNum(x.raw[k.fieldA]), 0)).toLocaleString(); sub = `加總：${k.fieldA}`; }
+    else if (k.type === "avg") { val = (list.reduce((s, x) => s + parseNum(x.raw[k.fieldA]), 0) / list.length).toFixed(1); sub = `平均：${k.fieldA}`; }
+    else if (k.type === "ratio") {
+      const a = list.reduce((s, x) => s + parseNum(x.raw[k.fieldA]), 0), b = list.reduce((s, x) => s + parseNum(x.raw[k.fieldB]), 0) || 1;
+      const p = ((a / b) * 100).toFixed(1); val = p + "%"; color = p >= CONFIG.greenThreshold ? "var(--green)" : "var(--yellow)"; sub = `${Math.round(a).toLocaleString()} / ${Math.round(b).toLocaleString()}`;
+    } else if (k.type === "pass_count") { val = `${list.filter(x => x.rate >= CONFIG.greenThreshold).length} / ${list.length}`; color = "var(--accent)"; sub = `達標 ≥ ${CONFIG.greenThreshold}%`; }
+    else if (k.type === "top_store") { const top = [...list].sort((a, b) => b.rate - a.rate)[0]; val = top ? top.name : "-"; color = "var(--green)"; sub = top ? `${top.rate.toFixed(1)}%` : ""; }
+    return `<div class="kpi-card"><div class="kpi-title">${k.label}</div><div class="kpi-val" style="color:${color}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+  }).join("");
+
+  const chartsBox = document.getElementById("charts-container");
+  if (!CONFIG.pies || !CONFIG.pies.length) { chartsBox.classList.add("empty"); chartsBox.innerHTML = ""; }
+  else {
+    chartsBox.classList.remove("empty");
+    chartsBox.innerHTML = CONFIG.pies.map(pie => {
+      const total = list.reduce((s, x) => s + Math.max(0, parseNum(x.raw[pie.field])), 0) || 1;
+      let cum = 0, svg = `<circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#0f172a" stroke-width="3.8"></circle>`, leg = "";
+      list.forEach((it, i) => {
+        const pct = (Math.max(0, parseNum(it.raw[pie.field])) / total) * 100, c = PALETTE[i % PALETTE.length];
+        svg += `<circle cx="18" cy="18" r="15.915" fill="transparent" stroke="${c}" stroke-width="3.8" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${100 - cum}"></circle>`;
+        cum += pct;
+        if (pct >= 1) leg += `<div class="legend-item"><span><i class="dot" style="background:${c}"></i>${it.name}</span><b>${pct.toFixed(1)}%</b></div>`;
+      });
+      return `<div class="chart-card"><div class="donut-wrap"><svg viewBox="0 0 36 36" style="width:100%;height:100%;transform:rotate(-90deg)">${svg}</svg><div class="donut-center"><span>${pie.label||pie.field}</span><b>${total>=10000?(total/10000).toFixed(1)+"萬":Math.round(total).toLocaleString()}</b></div></div><div class="legend-list">${leg}</div></div>`;
+    }).join("");
+  }
+
+  const sorted = [...list].sort((a, b) => currentSort === "rate" ? b.rate - a.rate : b.num - a.num);
+  document.getElementById("store-list").innerHTML = sorted.map(st => {
+    const c = st.rate < CONFIG.redThreshold ? "var(--red)" : (st.rate < CONFIG.greenThreshold ? "var(--yellow)" : "var(--green)");
+    return `<div class="store-card"><div class="store-top"><span>${st.name}</span><span style="color:${c}">${st.rate.toFixed(1)}%</span></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.min(Math.max(st.rate,0),100)}%;background:${c}"></div></div><div class="store-metrics">${st.metricValues.map(m=>`<div>${m.label}<span>${m.val}</span></div>`).join("")}</div></div>`;
+  }).join("");
+}
+
+function sortStores(t, btn) { currentSort = t; btn.parentElement.querySelectorAll(".sort-btn").forEach(b=>b.classList.remove("active")); btn.classList.add("active"); renderAll(); }
+
+function handleExcelUpload(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const wb = XLSX.read(ev.target.result, { type: "binary" });
+    const newSheets = {};
+    const headerSet = new Set();
+    wb.SheetNames.forEach(s => {
+      if (s.startsWith("_")) return;
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[s], { header: 1, defval: "" });
+      if (aoa.length > 0) {
+        const headers = aoa[0].map(h => String(h).trim());
+        headers.forEach(h => { if (h && !h.startsWith("__EMPTY")) headerSet.add(h); });
+        const rows = [];
+        for (let i = 1; i < aoa.length; i++) {
+          const obj = {};
+          headers.forEach((h, idx) => { if (h) obj[h] = aoa[i][idx]; });
+          rows.push(obj);
+        }
+        newSheets[s] = rows;
+      }
+    });
+    if (headerSet.size > 0) {
+      ALL_HEADERS = Array.from(headerSet);
+      RAW_WORKBOOK_SHEETS = newSheets;
+      document.getElementById("ui-subtitle").innerText = `已載入：${f.name}（共偵測到 ${ALL_HEADERS.length} 個完整欄位）`;
+      renderAll();
+    }
+  };
+  r.readAsBinaryString(f);
+}
+
+function opts(sel, noneText="") {
+  return (noneText ? `<option value="NONE" ${sel==="NONE"?"selected":""}>${noneText}</option>` : "") +
+    ALL_HEADERS.map(k => `<option value="${k}" ${k===sel?"selected":""}>${k}</option>`).join("");
+}
+
+function openSettings() {
+  document.getElementById("cfg-title").value = CONFIG.title;
+  document.getElementById("cfg-mode").value = CONFIG.mode;
+  document.getElementById("cfg-name-col").innerHTML = opts(CONFIG.nameCol);
+  document.getElementById("cfg-num").innerHTML = opts(CONFIG.numField);
+  document.getElementById("cfg-den").innerHTML = opts(CONFIG.denField, "(無 - 分子本身就是百分比)");
+  document.getElementById("cfg-red").value = CONFIG.redThreshold;
+  document.getElementById("cfg-green").value = CONFIG.greenThreshold;
+  renderCfgLists();
+  document.getElementById("settings-modal").classList.add("open");
+}
+
+function renderCfgLists() {
+  document.getElementById("cfg-kpi-list").innerHTML = CONFIG.kpis.map((k, i) => `<div class="item-box"><div class="item-row"><input value="${k.label}" onchange="CONFIG.kpis[${i}].label=this.value"><button class="btn btn-sm btn-danger" onclick="CONFIG.kpis.splice(${i},1);renderCfgLists()">🗑️</button></div><div class="item-row"><select onchange="CONFIG.kpis[${i}].type=this.value;renderCfgLists()"><option value="sum" ${k.type==='sum'?'selected':''}>總和</option><option value="avg" ${k.type==='avg'?'selected':''}>平均</option><option value="ratio" ${k.type==='ratio'?'selected':''}>總比率(A÷B)</option><option value="pass_count" ${k.type==='pass_count'?'selected':''}>達標數量</option><option value="top_store" ${k.type==='top_store'?'selected':''}>第一名</option></select>${['sum','avg','ratio'].includes(k.type)?`<select onchange="CONFIG.kpis[${i}].fieldA=this.value">${opts(k.fieldA)}</select>`:''}${k.type==='ratio'?`<select onchange="CONFIG.kpis[${i}].fieldB=this.value">${opts(k.fieldB)}</select>`:''}</div></div>`).join("");
+  document.getElementById("cfg-pie-list").innerHTML = CONFIG.pies.map((p, i) => `<div class="item-box"><div class="item-row"><input value="${p.label}" onchange="CONFIG.pies[${i}].label=this.value"><select onchange="CONFIG.pies[${i}].field=this.value">${opts(p.field)}</select><button class="btn btn-sm btn-danger" onclick="CONFIG.pies.splice(${i},1);renderCfgLists()">🗑️</button></div></div>`).join("");
+  document.getElementById("cfg-metric-list").innerHTML = CONFIG.metrics.map((m, i) => `<div class="item-box"><div class="item-row"><input value="${m.label}" onchange="CONFIG.metrics[${i}].label=this.value"><button class="btn btn-sm btn-danger" onclick="CONFIG.metrics.splice(${i},1);renderCfgLists()">🗑️</button></div><div class="item-row"><select onchange="CONFIG.metrics[${i}].fieldA=this.value">${opts(m.fieldA)}</select><select onchange="CONFIG.metrics[${i}].fieldB=this.value">${opts(m.fieldB,"(無 - 單純顯示)")}</select></div></div>`).join("");
+}
+
+function addKpiItem() { CONFIG.kpis.push({ label:"新統計框", type:"sum", fieldA:ALL_HEADERS[0]||"", fieldB:ALL_HEADERS[1]||"" }); renderCfgLists(); }
+function addPieItem() { CONFIG.pies.push({ label:"佔比分析", field:ALL_HEADERS[0]||"" }); renderCfgLists(); }
+function addMetricItem() { CONFIG.metrics.push({ label:"新欄位", fieldA:ALL_HEADERS[0]||"", fieldB:"NONE" }); renderCfgLists(); }
+function closeSettings() { document.getElementById("settings-modal").classList.remove("open"); }
+function saveSettings() {
+  CONFIG.title = document.getElementById("cfg-title").value || "戰情室";
+  CONFIG.mode = document.getElementById("cfg-mode").value;
+  CONFIG.nameCol = document.getElementById("cfg-name-col").value;
+  CONFIG.numField = document.getElementById("cfg-num").value;
+  CONFIG.denField = document.getElementById("cfg-den").value;
+  CONFIG.redThreshold = parseFloat(document.getElementById("cfg-red").value) || 90;
+  CONFIG.greenThreshold = parseFloat(document.getElementById("cfg-green").value) || 100;
+  localStorage.setItem("UNIVERSAL_BI_V3", JSON.stringify(CONFIG));
+  closeSettings();
+  renderAll();
+}
+function resetDefault() { CONFIG = JSON.parse(JSON.stringify(DEFAULT_CONFIG)); localStorage.removeItem("UNIVERSAL_BI_V3"); openSettings(); renderAll(); }
+function exportStandaloneHTML() {
+  let h = document.documentElement.outerHTML
+    .replace(/let ALL_HEADERS = \[[\s\S]*?\];/, `let ALL_HEADERS = ${JSON.stringify(ALL_HEADERS)};`)
+    .replace(/let RAW_WORKBOOK_SHEETS = \{[\s\S]*?\n\};/, `let RAW_WORKBOOK_SHEETS = ${JSON.stringify(RAW_WORKBOOK_SHEETS)};`)
+    .replace(/let CONFIG = JSON\.parse[\s\S]*?\}\);/, `let CONFIG = ${JSON.stringify(CONFIG)};`);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["<!DOCTYPE html>\n"+h], {type:"text/html;charset=utf-8"})); a.download = `${CONFIG.title}.html`; a.click();
+}
+renderAll();
+</script>
+
+
+</body></html>
