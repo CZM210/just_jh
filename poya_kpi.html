@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>積木式通用戰情室 v3.1</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root { --bg:#0b1120; --card:#1e293b; --border:#334155; --text:#f8fafc; --sub:#94a3b8; --accent:#38bdf8; --green:#10b981; --yellow:#f59e0b; --red:#ef4444; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:sans-serif; }
+    body { background:var(--bg); color:var(--text); padding:14px; padding-bottom:60px; max-width:1100px; margin:0 auto; }
+    .header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:12px; }
+    .header h1 { font-size:1.15rem; }
+    .sub { font-size:0.75rem; color:var(--sub); margin-top:3px; }
+    .toolbar { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { background:var(--card); border:1px solid var(--border); color:var(--text); padding:7px 11px; border-radius:8px; font-size:0.78rem; font-weight:600; cursor:pointer; }
+    .btn-primary { background:var(--accent); color:#0f172a; border-color:var(--accent); }
+    .btn-export { background:rgba(16,185,129,0.15); color:var(--green); border-color:var(--green); }
+    .btn-sm { padding:4px 8px; font-size:0.72rem; border-radius:6px; }
+    .btn-danger { background:rgba(239,68,68,0.15); color:var(--red); border-color:rgba(239,68,68,0.4); }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:16px; }
+    .kpi-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .kpi-title { font-size:0.75rem; color:var(--sub); margin-bottom:4px; }
+    .kpi-val { font-size:1.25rem; font-weight:800; }
+    .kpi-sub { font-size:0.7rem; color:var(--sub); margin-top:4px; }
+    .charts-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin-bottom:18px; }
+    .charts-grid.empty { display:none; }
+    .chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; align-items:center; gap:14px; }
+    .donut-wrap { position:relative; width:110px; height:110px; flex-shrink:0; }
+    .donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none; }
+    .donut-center span { font-size:0.65rem; color:var(--sub); }
+    .donut-center b { font-size:0.88rem; }
+    .legend-list { flex:1; display:flex; flex-direction:column; gap:5px; font-size:0.78rem; max-height:130px; overflow-y:auto; }
+    .legend-item { display:flex; justify-content:space-between; align-items:center; }
+    .dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:6px; }
+    .section-header { display:flex; justify-content:space-between; align-items:center; margin:14px 0 10px; }
+    .section-title { font-size:0.95rem; font-weight:700; color:var(--accent); }
+    .sort-btn { background:var(--card); border:1px solid var(--border); color:var(--sub); padding:4px 9px; border-radius:6px; font-size:0.72rem; cursor:pointer; }
+    .sort-btn.active { border-color:var(--accent); color:var(--accent); }
+    .store-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; }
+    .store-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; }
+    .store-top { display:flex; justify-content:space-between; margin-bottom:8px; font-weight:700; }
+    .bar-bg { width:100%; height:11px; background:#0f172a; border-radius:6px; overflow:hidden; margin-bottom:10px; }
+    .bar-fill { height:100%; border-radius:6px; transition:width 0.4s; }
+    .store-metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(85px, 1fr)); gap:6px; font-size:0.72rem; color:var(--sub); background:rgba(11,17,32,0.6); padding:8px; border-radius:8px; }
+    .store-metrics div span { display:block; color:var(--text); font-weight:700; font-size:0.85rem; margin-top:2px; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:100; display:none; justify-content:flex-end; }
+    .modal-backdrop.open { display:flex; }
+    .drawer { width:100%; max-width:460px; background:#1e293b; height:100%; padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+    .drawer-header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; }
+    .cfg-section { background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .cfg-sec-head { display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; font-weight:700; color:var(--accent); }
+    .item-box { background:#1e293b; border:1px solid #334155; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px; }
+    .item-row { display:flex; gap:6px; align-items:center; }
+    input, select { background:#0f172a; border:1px solid var(--border); color:var(--text); padding:6px 8px; border-radius:6px; font-size:0.8rem; width:100%; }
+    label.mini { font-size:0.7rem; color:var(--sub); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>📊 <span id="ui-title">積木式通用戰情室</span></h1>
+      <div class="sub" id="ui-subtitle">支援「多列明細表」與「多分頁」自動識別全部標題</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="document.getElementById('file-up').click()">📂 匯入 Excel</button>
+      <input type="file" id="file-up" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelUpload(event)">
+      <button class="btn" onclick="openSettings()">⚙️ 齒輪設定</button>
+      <button class="btn btn-export" onclick="exportStandaloneHTML()">💾 匯出獨立頁</button>
+    </div>
+  </div>
+  <div class="kpi-grid" id="kpi-container"></div>
+  <div class="charts-grid" id="charts-container"></div>
+  <div class="section-header">
+    <div class="section-title">各單位／部門目標達成進度</div>
+    <div style="display:flex; gap:5px;">
+      <button class="sort-btn active" onclick="sortStores('rate', this)">依達成率</button>
+      <button class="sort-btn" onclick="sortStores('num', this)">依數值大小</button>
+    </div>
+  </div>
+  <div class="store-grid" id="store-list"></div>
+
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="drawer">
+      <div class="drawer-header"><h3>⚙️ 積木式版面與行列設定</h3><button class="btn btn-sm" onclick="closeSettings()">✕ 關閉</button></div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>1. 資料讀取模式與卡片標題</span></div>
+        <div><label class="mini">看板名稱</label><input type="text" id="cfg-title"></div>
+        <div class="item-row">
+          <div style="flex:1"><label class="mini">Excel 讀取結構</label><select id="cfg-mode"><option value="rows">同分頁多列（每列一張卡片）</option><option value="sheets">一店一分頁（取各頁最後一列）</option></select></div>
+          <div style="flex:1"><label class="mini">卡片名稱對應欄位</label><select id="cfg-name-col"></select></div>
+        </div>
+        <div class="item-row">
+          <div style="flex:1"><label class="mini">血條分子 (實績或現成%)</label><select id="cfg-num"></select></div>
+          <div style="flex:1"><label class="mini">血條分母 (目標或選無)</label><select id="cfg-den"></select></div>
+        </div>
+        <div class="item-row">
+          <div style="flex:1"><label class="mini">紅燈 (< %)</label><input type="number" id="cfg-red"></div>
+          <div style="flex:1"><label class="mini">綠燈 (≥ %)</label><input type="number" id="cfg-green"></div>
+        </div>
+      </div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>2. 頂部總覽框 (可增減)</span><button class="btn btn-sm btn-primary" onclick="addKpiItem()">+ 新增框框</button></div>
+        <div id="cfg-kpi-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>3. 圓餅圖 (刪光即隱藏)</span><button class="btn btn-sm btn-primary" onclick="addPieItem()">+ 新增圓餅圖</button></div>
+        <div id="cfg-pie-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div class="cfg-section">
+        <div class="cfg-sec-head"><span>4. 卡片下方欄位 (可增減)</span><button class="btn btn-sm btn-primary" onclick="addMetricItem()">+ 新增欄位</button></div>
+        <div id="cfg-metric-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <button class="btn btn-primary" style="padding:12px;" onclick="saveSettings()">✅ 套用並永久記住設定</button>
+      <button class="btn btn-danger btn-sm" onclick="resetDefault()">↺ 恢復預設</button>
+    </div>
+  </div>
+<script>
+const PALETTE = ["#38bdf8", "#10b981", "#f59e0b", "#a855f7", "#ec4899", "#6366f1", "#14b8a6", "#f43f5e", "#84cc16"];
+const DEFAULT_CONFIG = {
+  title: "門市部門績效戰情室", mode: "rows", nameCol: "部門名稱", numField: "月累計部門達成率", denField: "NONE", redThreshold: 90, greenThreshold: 100,
+  kpis: [
+    { label: "月累計總銷售", type: "sum", fieldA: "月累計銷售金額", fieldB: "" },
+    { label: "總庫存金額", type: "sum", fieldA: "庫存金額", fieldB: "" },
+    { label: "達標部門數", type: "pass_count", fieldA: "", fieldB: "" },
+    { label: "達成率最高部門", type: "top_store", fieldA: "", fieldB: "" }
+  ],
+  pies: [{ label: "各部門銷售佔比", field: "月累計銷售金額" }],
+  metrics: [
+    { label: "月累計銷售", fieldA: "月累計銷售金額", fieldB: "NONE" },
+    { label: "去年同期", fieldA: "月累計去年同期", fieldB: "NONE" },
+    { label: "成長比", fieldA: "月累計成長比", fieldB: "NONE" },
+    { label: "庫存金額", fieldA: "庫存金額", fieldB: "NONE" }
+  ]
+};
+
+/* DATA_BLOCK_START */
+let EMBEDDED_STATE = {
+  headers: ["部門名稱", "月累計去年同期", "月累計銷售金額", "月累計成長比", "月累計部門達成率", "庫存金額"],
+  sheets: {
+    "範例門市": [
+      { 部門名稱: "清潔保養", 月累計去年同期: 320000, 月累計銷售金額: 345000, 月累計成長比: "107.8%", 月累計部門達成率: "104.5%", 庫存金額: 420000 },
+      { 部門名稱: "彩妝", 月累計去年同期: 280000, 月累計銷售金額: 265000, 月累計成長比: "94.6%", 月累計部門達成率: "92.0%", 庫存金額: 510000 },
+      { 部門名稱: "飾品", 月累計去年同期: 150000, 月累計銷售金額: 168000, 月累計成長比: "112.0%", 月累計部門達成率: "110.2%", 庫存金額: 190000 }
+    ]
+  },
+  config: null
+};
+/* DATA_BLOCK_END */
+
+let ALL_HEADERS = EMBEDDED_STATE.headers;
+let RAW_WORKBOOK_SHEETS = EMBEDDED_STATE.sheets;
+let CONFIG = JSON.parse(localStorage.getItem("UNIVERSAL_BI_V3_1")) || EMBEDDED_STATE.config || JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+let currentSort = "rate";
+
+function parseNum(val) {
+  if (val === undefined || val === null || val === "") return 0;
+  if (typeof val === "number") return val;
+  return parseFloat(String(val).replace(/[,%$\s]/g, "")) || 0;
+}
+
+function getActiveRows() {
+  const sheetNames = Object.keys(RAW_WORKBOOK_SHEETS).filter(s => !s.startsWith("_"));
+  if (!sheetNames.length) return [];
+  if (CONFIG.mode === "sheets") {
+    return sheetNames.map(s => {
+      const rows = RAW_WORKBOOK_SHEETS[s];
+      return rows.length ? { _name: s, ...rows[rows.length - 1] } : null;
+    }).filter(Boolean);
+  } else {
+    const firstSheet = RAW_WORKBOOK_SHEETS[sheetNames[0]] || [];
+    return firstSheet.filter(r => {
+      const title = String(r[CONFIG.nameCol] || "").trim();
+      return title !== "" && !title.includes("全店達成率") && !title.includes("總計");
+    }).map(r => ({ _name: r[CONFIG.nameCol], ...r }));
+  }
+}
+
+function renderAll() {
+  document.getElementById("ui-title").innerText = CONFIG.title;
+  const rows = getActiveRows();
+  if (!rows.length) return;
+
+  const list = rows.map(row => {
+    const num = parseNum(row[CONFIG.numField]);
+    let rate = 0;
+    if (CONFIG.denField && CONFIG.denField !== "NONE") {
+      rate = (num / (parseNum(row[CONFIG.denField]) || 1)) * 100;
+    } else {
+      const rawStr = String(row[CONFIG.numField] || "");
+      rate = (!rawStr.includes("%") && num > 0 && num <= 2.5) ? num * 100 : num;
+    }
+
+    const metricValues = CONFIG.metrics.map(m => {
+      if (m.fieldB && m.fieldB !== "NONE") {
+        const r = parseNum(row[m.fieldA]) / (parseNum(row[m.fieldB]) || 1);
+        return { label: m.label || `${m.fieldA}÷${m.fieldB}`, val: r < 2 ? (r * 100).toFixed(1) + "%" : Math.round(r).toLocaleString() };
+      }
+      const v = row[m.fieldA];
+      return { label: m.label || m.fieldA, val: typeof v === "number" ? Math.round(v).toLocaleString() : (v ?? "-") };
+    });
+    return { name: row._name || "未命名", raw: row, num, rate, metricValues };
+  });
+
+  document.getElementById("kpi-container").innerHTML = CONFIG.kpis.map(k => {
+    let val = "-", sub = "", color = "var(--text)";
+    if (k.type === "sum") { val = Math.round(list.reduce((s, x) => s + parseNum(x.raw[k.fieldA]), 0)).toLocaleString(); sub = `加總：${k.fieldA}`; }
+    else if (k.type === "avg") { val = (list.reduce((s, x) => s + parseNum(x.raw[k.fieldA]), 0) / list.length).toFixed(1); sub = `平均：${k.fieldA}`; }
+    else if (k.type === "ratio") {
+      const a = list.reduce((s, x) => s + parseNum(x.raw[k.fieldA]), 0), b = list.reduce((s, x) => s + parseNum(x.raw[k.fieldB]), 0) || 1;
+      const p = ((a / b) * 100).toFixed(1); val = p + "%"; color = p >= CONFIG.greenThreshold ? "var(--green)" : "var(--yellow)"; sub = `${Math.round(a).toLocaleString()} / ${Math.round(b).toLocaleString()}`;
+    } else if (k.type === "pass_count") { val = `${list.filter(x => x.rate >= CONFIG.greenThreshold).length} / ${list.length}`; color = "var(--accent)"; sub = `達標 ≥ ${CONFIG.greenThreshold}%`; }
+    else if (k.type === "top_store") { const top = [...list].sort((a, b) => b.rate - a.rate)[0]; val = top ? top.name : "-"; color = "var(--green)"; sub = top ? `${top.rate.toFixed(1)}%` : ""; }
+    return `<div class="kpi-card"><div class="kpi-title">${k.label}</div><div class="kpi-val" style="color:${color}">${val}</div><div class="kpi-sub">${sub}</div></div>`;
+  }).join("");
+
+  const chartsBox = document.getElementById("charts-container");
+  if (!CONFIG.pies || !CONFIG.pies.length) { chartsBox.classList.add("empty"); chartsBox.innerHTML = ""; }
+  else {
+    chartsBox.classList.remove("empty");
+    chartsBox.innerHTML = CONFIG.pies.map(pie => {
+      const total = list.reduce((s, x) => s + Math.max(0, parseNum(x.raw[pie.field])), 0) || 1;
+      let cum = 0, svg = `<circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#0f172a" stroke-width="3.8"></circle>`, leg = "";
+      list.forEach((it, i) => {
+        const pct = (Math.max(0, parseNum(it.raw[pie.field])) / total) * 100, c = PALETTE[i % PALETTE.length];
+        svg += `<circle cx="18" cy="18" r="15.915" fill="transparent" stroke="${c}" stroke-width="3.8" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${100 - cum}"></circle>`;
+        cum += pct;
+        if (pct >= 1) leg += `<div class="legend-item"><span><i class="dot" style="background:${c}"></i>${it.name}</span><b>${pct.toFixed(1)}%</b></div>`;
+      });
+      return `<div class="chart-card"><div class="donut-wrap"><svg viewBox="0 0 36 36" style="width:100%;height:100%;transform:rotate(-90deg)">${svg}</svg><div class="donut-center"><span>${pie.label||pie.field}</span><b>${total>=10000?(total/10000).toFixed(1)+"萬":Math.round(total).toLocaleString()}</b></div></div><div class="legend-list">${leg}</div></div>`;
+    }).join("");
+  }
+
+  const sorted = [...list].sort((a, b) => currentSort === "rate" ? b.rate - a.rate : b.num - a.num);
+  document.getElementById("store-list").innerHTML = sorted.map(st => {
+    const c = st.rate < CONFIG.redThreshold ? "var(--red)" : (st.rate < CONFIG.greenThreshold ? "var(--yellow)" : "var(--green)");
+    return `<div class="store-card"><div class="store-top"><span>${st.name}</span><span style="color:${c}">${st.rate.toFixed(1)}%</span></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.min(Math.max(st.rate,0),100)}%;background:${c}"></div></div><div class="store-metrics">${st.metricValues.map(m=>`<div>${m.label}<span>${m.val}</span></div>`).join("")}</div></div>`;
+  }).join("");
+}
+
+function sortStores(t, btn) { currentSort = t; btn.parentElement.querySelectorAll(".sort-btn").forEach(b=>b.classList.remove("active")); btn.classList.add("active"); renderAll(); }
+
+function handleExcelUpload(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const wb = XLSX.read(ev.target.result, { type: "binary" });
+    const newSheets = {}, headerSet = new Set();
+    wb.SheetNames.forEach(s => {
+      if (s.startsWith("_")) return;
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[s], { header: 1, defval: "" });
+      if (aoa.length > 0) {
+        const headers = aoa[0].map(h => String(h).trim());
+        headers.forEach(h => { if (h && !h.startsWith("__EMPTY")) headerSet.add(h); });
+        const rows = [];
+        for (let i = 1; i < aoa.length; i++) {
+          const obj = {};
+          headers.forEach((h, idx) => { if (h) obj[h] = aoa[i][idx]; });
+          rows.push(obj);
+        }
+        newSheets[s] = rows;
+      }
+    });
+    if (headerSet.size > 0) {
+      ALL_HEADERS = Array.from(headerSet);
+      RAW_WORKBOOK_SHEETS = newSheets;
+      document.getElementById("ui-subtitle").innerText = `已載入：${f.name}（共 ${ALL_HEADERS.length} 個欄位）`;
+      renderAll();
+    }
+    e.target.value = "";
+  };
+  r.readAsBinaryString(f);
+}
+
+function opts(sel, noneText="") {
+  return (noneText ? `<option value="NONE" ${sel==="NONE"?"selected":""}>${noneText}</option>` : "") +
+    ALL_HEADERS.map(k => `<option value="${k}" ${k===sel?"selected":""}>${k}</option>`).join("");
+}
+
+function openSettings() {
+  document.getElementById("cfg-title").value = CONFIG.title;
+  document.getElementById("cfg-mode").value = CONFIG.mode;
+  document.getElementById("cfg-name-col").innerHTML = opts(CONFIG.nameCol);
+  document.getElementById("cfg-num").innerHTML = opts(CONFIG.numField);
+  document.getElementById("cfg-den").innerHTML = opts(CONFIG.denField, "(無 - 分子本身就是百分比)");
+  document.getElementById("cfg-red").value = CONFIG.redThreshold;
+  document.getElementById("cfg-green").value = CONFIG.greenThreshold;
+  renderCfgLists();
+  document.getElementById("settings-modal").classList.add("open");
+}
+
+function renderCfgLists() {
+  document.getElementById("cfg-kpi-list").innerHTML = CONFIG.kpis.map((k, i) => `<div class="item-box"><div class="item-row"><input value="${k.label}" onchange="CONFIG.kpis[${i}].label=this.value"><button class="btn btn-sm btn-danger" onclick="CONFIG.kpis.splice(${i},1);renderCfgLists()">🗑️</button></div><div class="item-row"><select onchange="CONFIG.kpis[${i}].type=this.value;renderCfgLists()"><option value="sum" ${k.type==='sum'?'selected':''}>總和</option><option value="avg" ${k.type==='avg'?'selected':''}>平均</option><option value="ratio" ${k.type==='ratio'?'selected':''}>總比率(A÷B)</option><option value="pass_count" ${k.type==='pass_count'?'selected':''}>達標數量</option><option value="top_store" ${k.type==='top_store'?'selected':''}>第一名</option></select>${['sum','avg','ratio'].includes(k.type)?`<select onchange="CONFIG.kpis[${i}].fieldA=this.value">${opts(k.fieldA)}</select>`:''}${k.type==='ratio'?`<select onchange="CONFIG.kpis[${i}].fieldB=this.value">${opts(k.fieldB)}</select>`:''}</div></div>`).join("");
+  document.getElementById("cfg-pie-list").innerHTML = CONFIG.pies.map((p, i) => `<div class="item-box"><div class="item-row"><input value="${p.label}" onchange="CONFIG.pies[${i}].label=this.value"><select onchange="CONFIG.pies[${i}].field=this.value">${opts(p.field)}</select><button class="btn btn-sm btn-danger" onclick="CONFIG.pies.splice(${i},1);renderCfgLists()">🗑️</button></div></div>`).join("");
+  document.getElementById("cfg-metric-list").innerHTML = CONFIG.metrics.map((m, i) => `<div class="item-box"><div class="item-row"><input value="${m.label}" onchange="CONFIG.metrics[${i}].label=this.value"><button class="btn btn-sm btn-danger" onclick="CONFIG.metrics.splice(${i},1);renderCfgLists()">🗑️</button></div><div class="item-row"><select onchange="CONFIG.metrics[${i}].fieldA=this.value">${opts(m.fieldA)}</select><select onchange="CONFIG.metrics[${i}].fieldB=this.value">${opts(m.fieldB,"(無 - 單純顯示)")}</select></div></div>`).join("");
+}
+
+function addKpiItem() { CONFIG.kpis.push({ label:"新統計框", type:"sum", fieldA:ALL_HEADERS[0]||"", fieldB:ALL_HEADERS[1]||"" }); renderCfgLists(); }
+function addPieItem() { CONFIG.pies.push({ label:"佔比分析", field:ALL_HEADERS[0]||"" }); renderCfgLists(); }
+function addMetricItem() { CONFIG.metrics.push({ label:"新欄位", fieldA:ALL_HEADERS[0]||"", fieldB:"NONE" }); renderCfgLists(); }
+function closeSettings() { document.getElementById("settings-modal").classList.remove("open"); }
+function saveSettings() {
+  CONFIG.title = document.getElementById("cfg-title").value || "戰情室";
+  CONFIG.mode = document.getElementById("cfg-mode").value;
+  CONFIG.nameCol = document.getElementById("cfg-name-col").value;
+  CONFIG.numField = document.getElementById("cfg-num").value;
+  CONFIG.denField = document.getElementById("cfg-den").value;
+  CONFIG.redThreshold = parseFloat(document.getElementById("cfg-red").value) || 90;
+  CONFIG.greenThreshold = parseFloat(document.getElementById("cfg-green").value) || 100;
+  localStorage.setItem("UNIVERSAL_BI_V3_1", JSON.stringify(CONFIG));
+  closeSettings();
+  renderAll();
+}
+function resetDefault() { CONFIG = JSON.parse(JSON.stringify(DEFAULT_CONFIG)); localStorage.removeItem("UNIVERSAL_BI_V3_1"); openSettings(); renderAll(); }
+
+function exportStandaloneHTML() {
+  const stateObj = { headers: ALL_HEADERS, sheets: RAW_WORKBOOK_SHEETS, config: CONFIG };
+  const replacement = `/* DATA_BLOCK_START */\nlet EMBEDDED_STATE = ${JSON.stringify(stateObj)};\n/* DATA_BLOCK_END */`;
+  let fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  fullHtml = fullHtml.replace(/\/\* DATA_BLOCK_START \*\/[\s\S]*?\/\* DATA_BLOCK_END \*\//, () => replacement);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([fullHtml], { type: "text/html;charset=utf-8" }));
+  a.download = `${CONFIG.title}.html`;
+  a.click();
+}
+renderAll();
+</script>
+</body>
+</html>
