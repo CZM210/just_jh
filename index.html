@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>門市營運三層積木 BI 戰情室</title>
+<title>門市營運三層積木 BI 戰情室 v5</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <style>
   :root {
@@ -42,13 +42,88 @@
     border: 1px solid rgba(56,189,248,0.3); padding: 3px 9px; border-radius: 99px; white-space: nowrap;
   }
   .meta-line {
-    font-size: 11.5px; color: var(--muted); margin: 7px 0 11px 0;
+    font-size: 11.5px; color: var(--muted); margin: 7px 0 10px 0;
     display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
   }
-  .std-tag {
-    background: rgba(245, 158, 11, 0.15); color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.35); padding: 2px 8px; border-radius: 6px; font-weight: 700;
+
+  /* Always-Visible Standard Store & Target Bar with Toggle Checkbox */
+  .std-control-bar {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.38);
+    border-radius: 11px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    transition: 0.15s;
   }
+  .std-control-bar.disabled-bar {
+    background: rgba(30, 41, 59, 0.45);
+    border-color: #334155;
+  }
+  .std-check-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    user-select: none;
+  }
+  .std-control-bar.disabled-bar .std-check-toggle {
+    background: #1e293b;
+    border-color: #475569;
+    color: #94a3b8;
+  }
+  .std-ctrl-inputs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  .std-ctrl-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fde68a;
+  }
+  .std-select {
+    background: #0b111e;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+    font-weight: 800;
+    font-size: 12.5px;
+    border-radius: 7px;
+    padding: 4px 7px;
+    outline: none;
+  }
+  .std-num-input {
+    width: 58px;
+    background: #0b111e;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+    font-weight: 800;
+    font-size: 12.5px;
+    border-radius: 7px;
+    padding: 4px 5px;
+    text-align: center;
+    outline: none;
+  }
+  .std-num-input:disabled {
+    opacity: 0.45;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
   .toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
   .btn {
     border: 1px solid transparent; border-radius: 10px; padding: 7px 12px;
@@ -80,9 +155,7 @@
     font-size: 12.5px; color: var(--muted); line-height: 1.6;
     max-width: 420px; margin: 0 auto 18px auto;
   }
-  .sheet-tags {
-    display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 18px;
-  }
+  .sheet-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
   .sheet-tag {
     background: #162238; border: 1px solid #293e63; color: #7dd3fc;
     font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px;
@@ -219,10 +292,14 @@
   }
   .store-card:hover { border-color: var(--accent); transform: translateY(-1px); }
   .store-card.is-std { border: 1.5px solid var(--amber); background: linear-gradient(160deg, #171e32, #11192c); }
-  .sc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .sc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 4px; }
   .sc-code { font-size: 16px; font-weight: 900; letter-spacing: 0.5px; }
   .sc-badge { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: #1e293b; color: #cbd5e1; }
-  .sc-badge.std { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+  .sc-badge.std { background: rgba(245, 158, 11, 0.22); color: #fbbf24; font-weight: 800; }
+  .set-std-mini {
+    background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24; border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 700; cursor: pointer;
+  }
   .sc-sales { font-size: 19px; font-weight: 800; margin-bottom: 7px; font-variant-numeric: tabular-nums; }
   .sc-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card-alt); padding: 6px; border-radius: 8px; text-align: center; }
   .sc-m-lbl { font-size: 9.5px; color: var(--muted); }
@@ -242,6 +319,21 @@
   .sub-name { font-size: 13.5px; font-weight: 800; color: #f8fafc; margin-top: 1px; }
   .sub-amt { font-size: 16px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sub-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--card-alt); padding: 6px; border-radius: 8px; text-align: center; }
+
+  /* Standard Store Comparison Strip */
+  .std-compare-box {
+    margin-top: 7px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    border-radius: 8px;
+    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    text-align: center;
+  }
+  .std-cmp-lbl { font-size: 9.5px; color: #d97706; font-weight: 700; }
+  .std-cmp-val { font-size: 11.5px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; color: #fef3c7; }
 
   /* Item Mini Cards (Tier 3) */
   .item-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }
@@ -273,7 +365,7 @@
     background: var(--card-alt); border: 1px solid #1e293b; border-radius: 7px;
     padding: 5px 4px; text-align: center;
   }
-  .ic-store-cell.is-std { border-color: rgba(245, 158, 11, 0.5); }
+  .ic-store-cell.is-std { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); }
   .ic-store-cell.zero-sale { opacity: 0.45; }
   .ic-sc-no { font-size: 10.5px; font-weight: 800; color: #cbd5e1; }
   .ic-sc-amt { font-size: 12px; font-weight: 800; margin: 2px 0; font-variant-numeric: tabular-nums; }
@@ -306,10 +398,10 @@
   }
 
   /* Colors */
-  .c-green { color: var(--green); }
-  .c-red { color: var(--red); }
-  .c-amber { color: var(--amber); }
-  .c-accent { color: var(--accent); }
+  .c-green { color: var(--green) !important; }
+  .c-red { color: var(--red) !important; }
+  .c-amber { color: var(--amber) !important; }
+  .c-accent { color: var(--accent) !important; }
   .c-text { color: var(--text); }
 
   /* Add Bar */
@@ -362,19 +454,45 @@
     <span class="badge-pill" id="periodBadge">等待匯入</span>
   </div>
   <div class="meta-line" id="metaStatus"></div>
+
+  <!-- 常駐標準店積木：含勾選/取消勾選開關 + 分店選擇 + 目標依據模式 -->
+  <div class="std-control-bar" id="stdControlBar" style="display:none;">
+    <button class="std-check-toggle" id="stdEnableToggle" onclick="toggleStdEnabled()">
+      ☑️ 啟用標準店
+    </button>
+    <div class="std-ctrl-inputs" id="stdInputsGroup">
+      <div class="std-ctrl-item">
+        <span>店番：</span>
+        <select class="std-select" id="quickStdStore" onchange="changeStdStore(this.value)"></select>
+      </div>
+      <div class="std-ctrl-item">
+        <span>基準：</span>
+        <select class="std-select" id="quickTargetMode" onchange="changeTargetMode(this.value)">
+          <option value="actual">依該店全店占比</option>
+          <option value="equal">全區均分占比</option>
+          <option value="custom">手動自訂 %</option>
+        </select>
+      </div>
+      <div class="std-ctrl-item">
+        <input type="number" class="std-num-input" id="quickTargetPct" value="15" step="0.1" min="0" max="100" onchange="changeTargetPct(this.value)">
+        <span>%</span>
+      </div>
+    </div>
+  </div>
+
   <div class="toolbar">
     <label class="btn btn-primary">
       ⚡ 匯入 Excel
       <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
     </label>
     <button class="btn btn-gear" id="editToggleBtn" style="display:none;" onclick="toggleEditMode()">🛠️ 編輯積木</button>
-    <button class="btn btn-gear edit-only" onclick="openMasterGear()">⚙️ 大齒輪：格局・標準店・樣板</button>
+    <button class="btn btn-gear edit-only" onclick="openMasterGear()">⚙️ 大齒輪：格局・樣板庫</button>
     <button class="btn btn-paste edit-only" id="topPasteBtn" style="display:none;" onclick="pasteBlock()">📋 貼上積木</button>
     <button class="btn btn-export" id="exportBtn" style="display:none;" onclick="exportStandalone()">📤 匯出獨立頁</button>
   </div>
 </div>
 
-<!-- 空白待機畫面 (尚未匯入 Excel 時顯示) -->
+<!-- 空白待機畫面 -->
 <div id="emptyHeroBox" class="empty-hero">
   <div class="empty-hero-icon">📊</div>
   <div class="empty-hero-title">尚未載入報表資料</div>
@@ -392,9 +510,8 @@
   </label>
 </div>
 
-<!-- 戰情室主工作區 (匯入資料後才顯示) -->
+<!-- 戰情室主工作區 -->
 <div id="workspaceContainer" style="display:none;">
-  <!-- 4 主頁籤：3層鑽取 + Memo暫存區 -->
   <div class="nav-tabs">
     <button class="nav-tab active" id="tab_stores" onclick="switchTab('stores')">🏪 分店總覽</button>
     <button class="nav-tab" id="tab_subcat" onclick="switchTab('subcat')">📂 小分類</button>
@@ -402,13 +519,9 @@
     <button class="nav-tab" id="tab_memo" onclick="switchTab('memo')">📌 Memo <span class="memo-badge" id="memoCountBadge">0</span></button>
   </div>
 
-  <!-- 動態篩選切換列 -->
   <div id="dynamicFilterBar"></div>
-
-  <!-- 積木畫布區 -->
   <div class="canvas-grid" id="canvasGrid"></div>
 
-  <!-- 新增積木工具列 (僅在編輯積木模式顯示) -->
   <div class="add-bar" id="addBar">
     <button class="btn btn-gear btn-sm" onclick="addNewBlock('kpi')">＋ KPI卡</button>
     <button class="btn btn-gear btn-sm" onclick="addNewBlock('gauge')">＋ 達成儀表</button>
@@ -419,7 +532,6 @@
     <button class="btn btn-paste btn-sm" id="bottomPasteBtn" style="display:none;" onclick="pasteBlock()">📋 貼上積木</button>
   </div>
 
-  <!-- 業務明細主資料區 -->
   <div id="mainDetailSection"></div>
 </div>
 
@@ -438,7 +550,7 @@
 <div class="modal-backdrop" id="masterModal">
   <div class="modal-sheet">
     <div class="modal-header">
-      <div class="modal-title">⚙️ 大齒輪：全域格局・標準店設定・樣板庫</div>
+      <div class="modal-title">⚙️ 大齒輪：全域格局・樣板庫</div>
       <button class="icon-btn" onclick="closeModal('masterModal')">✕</button>
     </div>
     <div id="masterModalBody"></div>
@@ -446,7 +558,7 @@
 </div>
 
 <script>
-// ================= 1. 空白初始狀態 (無任何預設假資料) =================
+// ================= 1. 空白初始狀態 =================
 let hasData = false;
 let rawWorkbook = {
   fileName: '',
@@ -465,7 +577,9 @@ let isEditMode = false;
 let appState = {
   title: '門市營運三層積木 BI 戰情室',
   gridCols: 2,
-  stdStore: '10005',
+  stdEnabled: true,        // 標準店勾選開關 (true=啟用 / false=未勾選關閉比較)
+  stdStore: '',
+  targetMode: 'actual',    // 'actual'(依該店全店實際占比) | 'equal'(全區均分) | 'custom'(手動自訂%)
   targetSharePct: 15,
   activeTab: 'stores',
   subStoreFilter: 'ALL',
@@ -549,15 +663,84 @@ let appState = {
 try {
   const savedMemo = localStorage.getItem('bi_store_memo_v1');
   if (savedMemo) appState.memoItems = JSON.parse(savedMemo);
+  const savedPrefs = JSON.parse(localStorage.getItem('bi_std_prefs_v2') || '{}');
+  if (savedPrefs.stdEnabled !== undefined) appState.stdEnabled = savedPrefs.stdEnabled;
+  if (savedPrefs.stdStore) appState.stdStore = savedPrefs.stdStore;
+  if (savedPrefs.targetMode) appState.targetMode = savedPrefs.targetMode;
+  if (savedPrefs.targetSharePct !== undefined) appState.targetSharePct = savedPrefs.targetSharePct;
 } catch(e) {}
 
 function persistMemo() {
   try { localStorage.setItem('bi_store_memo_v1', JSON.stringify(appState.memoItems)); } catch(e) {}
 }
+function persistStdPrefs() {
+  try {
+    localStorage.setItem('bi_std_prefs_v2', JSON.stringify({
+      stdEnabled: appState.stdEnabled,
+      stdStore: appState.stdStore,
+      targetMode: appState.targetMode,
+      targetSharePct: appState.targetSharePct
+    }));
+  } catch(e) {}
+}
 
 const PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#f43f5e', '#ec4899', '#14b8a6', '#6366f1'];
 
-// ================= 3. 編輯模式切換 =================
+// ================= 3. 標準店與目標動態計算 =================
+function computeStoreActualShare(storeCode) {
+  const totalAll = rawWorkbook.deptRows.reduce((a, r) => a + r.sales, 0);
+  if (totalAll <= 0) return 0;
+  const storeSum = rawWorkbook.deptRows.filter(r => r.store === storeCode).reduce((a, r) => a + r.sales, 0);
+  return (storeSum / totalAll) * 100;
+}
+
+function syncTargetPctByMode() {
+  if (appState.targetMode === 'actual' && appState.stdStore) {
+    appState.targetSharePct = Number(computeStoreActualShare(appState.stdStore).toFixed(1));
+  } else if (appState.targetMode === 'equal') {
+    const cnt = Math.max(1, rawWorkbook.stores.length);
+    appState.targetSharePct = Number((100 / cnt).toFixed(1));
+  }
+}
+
+function toggleStdEnabled() {
+  appState.stdEnabled = !appState.stdEnabled;
+  if (!appState.stdEnabled) {
+    if (appState.subSortBy.startsWith('gap_')) appState.subSortBy = 'sales_desc';
+    if (appState.itemSortBy.startsWith('std_')) appState.itemSortBy = 'sales_desc';
+  }
+  persistStdPrefs();
+  renderAll();
+}
+
+function changeStdStore(newStore) {
+  appState.stdStore = newStore;
+  appState.stdEnabled = true;
+  syncTargetPctByMode();
+  persistStdPrefs();
+  renderAll();
+}
+
+function changeTargetMode(newMode) {
+  appState.targetMode = newMode;
+  syncTargetPctByMode();
+  persistStdPrefs();
+  renderAll();
+}
+
+function changeTargetPct(newVal) {
+  const n = parseFloat(newVal);
+  appState.targetMode = 'custom';
+  appState.targetSharePct = isNaN(n) ? 15 : n;
+  persistStdPrefs();
+  renderAll();
+}
+
+function setAsStdStore(e, storeCode) {
+  e.stopPropagation();
+  changeStdStore(storeCode);
+}
+
 function toggleEditMode() {
   isEditMode = !isEditMode;
   document.body.classList.toggle('edit-mode', isEditMode);
@@ -690,8 +873,9 @@ function ingestRecords(fileName, deptRaw, subRaw, itemRaw) {
   };
 
   if (!sortedStores.includes(appState.stdStore) && sortedStores.length > 0) {
-    appState.stdStore = sortedStores[0];
+    appState.stdStore = sortedStores.includes('10005') ? '10005' : sortedStores[0];
   }
+  syncTargetPctByMode();
   appState.itemCheckedStores = [...sortedStores];
   hasData = true;
 }
@@ -809,13 +993,22 @@ function clearAllMemo() {
 function copyMemoText() {
   const list = Object.values(appState.memoItems);
   if (!list.length) return alert('目前沒有暫存商品');
-  const lines = [`📋 門市重點單品追蹤清單 (${rawWorkbook.period})`, `標準店：${appState.stdStore}`, '---'];
+  const headerLine = appState.stdEnabled
+    ? `標準店：${appState.stdStore} (基準占比 ${appState.targetSharePct}%)`
+    : '標準店比較：未啟用';
+  const lines = [`📋 門市重點單品追蹤清單 (${rawWorkbook.period})`, headerLine, '---'];
   list.forEach((m, i) => {
     const stats = getItemAggregated(m.jan, rawWorkbook.stores);
-    const stdSales = stats && stats.byStore[appState.stdStore] ? stats.byStore[appState.stdStore].sales : 0;
-    const allSales = stats ? stats.totalSales : 0;
+    const allSales = stats ? stats.allStoreSales : 0;
     lines.push(`${i + 1}. ${m.itemName} (${m.jan})`);
-    lines.push(`   全國売上: ${fmtNum(allSales)}元 | ${appState.stdStore}: ${fmtNum(stdSales)}元${m.note ? ` | 備註: ${m.note}` : ''}`);
+    if (appState.stdEnabled) {
+      const stdSales = stats ? stats.stdSales : 0;
+      const targetSales = allSales * (appState.targetSharePct / 100);
+      const gap = stdSales - targetSales;
+      lines.push(`   全國: ${fmtNum(allSales)}元 | ${appState.stdStore}: ${fmtNum(stdSales)}元 | 目標: ${fmtNum(targetSales)}元 | 差異: ${gap>=0?'+':''}${fmtNum(gap)}元${m.note ? ` | 備註: ${m.note}` : ''}`);
+    } else {
+      lines.push(`   全國売上: ${fmtNum(allSales)}元${m.note ? ` | 備註: ${m.note}` : ''}`);
+    }
   });
   navigator.clipboard.writeText(lines.join('\n')).then(() => {
     alert('✅ 已複製 Memo 追蹤文字，可直接貼上 LINE 傳送！');
@@ -864,7 +1057,6 @@ function setQuickKeyword(kw) {
   renderAll();
 }
 
-// 自動從目前匯入的單品名稱中萃取出現頻率最高的前 6 個關鍵字作為快篩按鈕
 function getDynamicQuickKeywords() {
   const freq = {};
   const stopWords = new Set(['日本', '限定', '風味', '口味', '包裝', '系列', '綜合', '特選']);
@@ -890,19 +1082,24 @@ function renderFilterBar() {
   if (tab === 'subcat') {
     const storeButtons = ['ALL', ...rawWorkbook.stores].map(st => {
       const active = appState.subStoreFilter === st ? 'active' : '';
-      const isStd = st === appState.stdStore ? 'std-pill' : '';
-      const label = st === 'ALL' ? '🌐 全國合計' : (st === appState.stdStore ? `⭐ ${st}` : `🏪 ${st}`);
-      return `<button class="toggle-pill ${active} ${isStd}" onclick="appState.subStoreFilter='${st}';renderAll();">${label}</button>`;
+      const isStd = appState.stdEnabled && st === appState.stdStore;
+      const label = st === 'ALL' ? '🌐 全國合計' : (isStd ? `⭐ ${st}` : `🏪 ${st}`);
+      return `<button class="toggle-pill ${active} ${isStd ? 'std-pill' : ''}" onclick="appState.subStoreFilter='${st}';renderAll();">${label}</button>`;
     }).join('');
 
     const gpOptions = Object.entries(rawWorkbook.gpNameMap).sort().map(([code, name]) =>
       `<option value="${code}" ${appState.subGpFilter === code ? 'selected' : ''}>${code} ${name}</option>`
     ).join('');
 
+    const stdSortOpts = appState.stdEnabled ? `
+      <option value="gap_asc" ${appState.subSortBy === 'gap_asc' ? 'selected' : ''}>排序：${appState.stdStore}缺口 最多優先</option>
+      <option value="gap_desc" ${appState.subSortBy === 'gap_desc' ? 'selected' : ''}>排序：${appState.stdStore}超標 最多優先</option>
+    ` : '';
+
     container.innerHTML = `
       <div class="filter-bar">
         <div class="pill-group">
-          <span class="filter-label">範圍：</span>
+          <span class="filter-label">檢視店別：</span>
           ${storeButtons}
         </div>
         <div class="search-row">
@@ -912,7 +1109,7 @@ function renderFilterBar() {
           </select>
           <select class="input-dark" onchange="appState.subSortBy=this.value;renderAll();">
             <option value="sales_desc" ${appState.subSortBy === 'sales_desc' ? 'selected' : ''}>排序：売上額 高→低</option>
-            <option value="gap_asc" ${appState.subSortBy === 'gap_asc' ? 'selected' : ''}>排序：標準店缺口 最多優先</option>
+            ${stdSortOpts}
             <option value="gp_desc" ${appState.subSortBy === 'gp_desc' ? 'selected' : ''}>排序：粗利額 高→低</option>
           </select>
         </div>
@@ -927,15 +1124,22 @@ function renderFilterBar() {
     const allSelected = appState.itemCheckedStores.length === rawWorkbook.stores.length && rawWorkbook.stores.length > 0;
     const storeChecks = rawWorkbook.stores.map(st => {
       const isChecked = checkedSet.has(st);
-      const isStd = st === appState.stdStore ? 'std-pill' : '';
-      return `<button class="toggle-pill ${isChecked ? 'active' : ''} ${isStd}" onclick="toggleItemStore('${st}')">
-        ${isChecked ? '☑️' : '⬜'} ${st}${st === appState.stdStore ? '⭐' : ''}
+      const isStd = appState.stdEnabled && st === appState.stdStore;
+      return `<button class="toggle-pill ${isChecked ? 'active' : ''} ${isStd ? 'std-pill' : ''}" onclick="toggleItemStore('${st}')">
+        ${isChecked ? '☑️' : '⬜'} ${st}${isStd ? '⭐' : ''}
       </button>`;
     }).join('');
 
     const gpOptions = Object.entries(rawWorkbook.gpNameMap).sort().map(([code, name]) =>
       `<option value="${code}" ${appState.itemGpFilter === code ? 'selected' : ''}>${code} ${name}</option>`
     ).join('');
+
+    const stdItemSortOpts = appState.stdEnabled ? `
+      <option value="std_sales_desc" ${appState.itemSortBy === 'std_sales_desc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})売上 高→低</option>
+      <option value="std_gap_asc" ${appState.itemSortBy === 'std_gap_asc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})缺口 最多優先</option>
+      <option value="std_gap_desc" ${appState.itemSortBy === 'std_gap_desc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})超標 最多優先</option>
+      <option value="std_zero_sold" ${appState.itemSortBy === 'std_zero_sold' ? 'selected' : ''}>篩排序：他店有賣但標準店(${appState.stdStore})未售</option>
+    ` : '';
 
     const quickKws = getDynamicQuickKeywords();
     const kwChipsHtml = quickKws.length ? `
@@ -970,9 +1174,7 @@ function renderFilterBar() {
             <option value="qty_desc" ${appState.itemSortBy === 'qty_desc' ? 'selected' : ''}>排序：合計銷量 高→低</option>
             <option value="gp_desc" ${appState.itemSortBy === 'gp_desc' ? 'selected' : ''}>排序：合計粗利 高→低</option>
             <option value="margin_desc" ${appState.itemSortBy === 'margin_desc' ? 'selected' : ''}>排序：毛利率 % 高→低</option>
-            <option value="std_sales_desc" ${appState.itemSortBy === 'std_sales_desc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})売上 高→低</option>
-            <option value="std_gap_asc" ${appState.itemSortBy === 'std_gap_asc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})缺口 最多優先</option>
-            <option value="std_zero_sold" ${appState.itemSortBy === 'std_zero_sold' ? 'selected' : ''}>篩排序：他店有賣但標準店(${appState.stdStore})未售</option>
+            ${stdItemSortOpts}
           </select>
         </div>
         <div style="display:flex; gap:6px;">
@@ -1157,13 +1359,40 @@ function renderItemCardHtml(it, displayStores, isMemoMode = false) {
   const isPinned = !!appState.memoItems[it.jan];
   const safeName = it.itemName.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
+  let stdBoxHtml = '';
+  if (appState.stdEnabled && appState.stdStore) {
+    const actualSharePct = it.allStoreSales > 0 ? (it.stdSales / it.allStoreSales) * 100 : 0;
+    const targetSales = it.allStoreSales * (appState.targetSharePct / 100);
+    const stdGap = it.stdSales - targetSales;
+    stdBoxHtml = `
+      <div class="std-compare-box">
+        <div>
+          <div class="std-cmp-lbl">⭐ ${appState.stdStore}實績</div>
+          <div class="std-cmp-val">${fmtNum(it.stdSales)}</div>
+        </div>
+        <div>
+          <div class="std-cmp-lbl">實際占比</div>
+          <div class="std-cmp-val">${actualSharePct.toFixed(1)}%</div>
+        </div>
+        <div>
+          <div class="std-cmp-lbl">基準(${appState.targetSharePct}%)</div>
+          <div class="std-cmp-val">${fmtNum(targetSales)}</div>
+        </div>
+        <div>
+          <div class="std-cmp-lbl">標準店差異</div>
+          <div class="std-cmp-val ${stdGap >= 0 ? 'c-green' : 'c-red'}">${stdGap >= 0 ? '+' : ''}${fmtNum(stdGap)}</div>
+        </div>
+      </div>
+    `;
+  }
+
   const storeCells = displayStores.map(st => {
     const d = it.byStore[st] || { sales: 0, qty: 0, gpAmt: 0 };
-    const isStd = st === appState.stdStore ? 'is-std' : '';
+    const isStd = appState.stdEnabled && st === appState.stdStore;
     const zeroCls = d.sales === 0 ? 'zero-sale' : '';
     return `
-      <div class="ic-store-cell ${isStd} ${zeroCls}">
-        <div class="ic-sc-no">${st}${st === appState.stdStore ? '⭐' : ''}</div>
+      <div class="ic-store-cell ${isStd ? 'is-std' : ''} ${zeroCls}">
+        <div class="ic-sc-no">${st}${isStd ? '⭐' : ''}</div>
         <div class="ic-sc-amt ${d.sales > 0 ? 'c-green' : ''}">${fmtNum(d.sales)}</div>
         <div class="ic-sc-qty">${fmtNum(d.qty)}件</div>
       </div>
@@ -1191,6 +1420,7 @@ function renderItemCardHtml(it, displayStores, isMemoMode = false) {
           <div class="ic-total-sub">${fmtNum(it.totalQty)}件 · 毛利${gpRate.toFixed(1)}%</div>
         </div>
       </div>
+      ${stdBoxHtml}
       <div class="ic-store-strip">${storeCells}</div>
       ${memoNoteBox}
     </div>
@@ -1217,21 +1447,29 @@ function renderMainDetail() {
     });
 
     const cards = Object.values(storeMap).map(s => {
-      const isStd = s.store === appState.stdStore;
+      const isStd = appState.stdEnabled && s.store === appState.stdStore;
       const sharePct = totalAllSales > 0 ? (s.sales / totalAllSales) * 100 : 0;
       const gpRate = s.sales > 0 ? (s.gpAmt / s.sales) * 100 : 0;
-      const diffPct = sharePct - appState.targetSharePct;
+      const targetAmt = totalAllSales * (appState.targetSharePct / 100);
+      const diffAmt = s.sales - targetAmt;
+
       return `
         <div class="store-card ${isStd ? 'is-std' : ''}" onclick="drillToStoreSubcat('${s.store}')">
           <div class="sc-top">
             <span class="sc-code">${s.store}</span>
-            <span class="sc-badge ${isStd ? 'std' : ''}">${isStd ? `⭐ 標準店 (${sharePct.toFixed(1)}%)` : `占比 ${sharePct.toFixed(1)}%`}</span>
+            ${isStd
+              ? `<span class="sc-badge std">⭐ 標準店 (${sharePct.toFixed(1)}%)</span>`
+              : `<button class="set-std-mini" onclick="setAsStdStore(event, '${s.store}')">設為標準店</button>`
+            }
           </div>
-          <div class="sc-sales c-accent">${fmtNum(s.sales)} <span style="font-size:11px;color:var(--muted);">元</span></div>
+          <div class="sc-sales c-accent">${fmtNum(s.sales)} <span style="font-size:11px;color:var(--muted);">元 (${sharePct.toFixed(1)}%)</span></div>
           <div class="sc-metrics">
             <div><div class="sc-m-lbl">粗利額</div><div class="sc-m-val">${fmtNum(s.gpAmt)}</div></div>
             <div><div class="sc-m-lbl">粗利率</div><div class="sc-m-val c-green">${gpRate.toFixed(1)}%</div></div>
-            <div><div class="sc-m-lbl">${isStd ? '目標占比差' : '銷量'}</div><div class="sc-m-val ${isStd ? (diffPct>=0?'c-green':'c-red') : ''}">${isStd ? (diffPct>=0?'+':'')+diffPct.toFixed(1)+'%' : fmtNum(s.qty)}</div></div>
+            <div>
+              <div class="sc-m-lbl">${isStd && appState.targetMode !== 'actual' ? '目標差異' : '銷量'}</div>
+              <div class="sc-m-val ${isStd && appState.targetMode !== 'actual' ? (diffAmt>=0?'c-green':'c-red') : ''}">${isStd && appState.targetMode !== 'actual' ? (diffAmt>=0?'+':'')+fmtNum(diffAmt) : fmtNum(s.qty)}</div>
+            </div>
           </div>
         </div>
       `;
@@ -1239,7 +1477,7 @@ function renderMainDetail() {
 
     container.innerHTML = `
       <div class="section-title">
-        <span>🏪 各分店業績總覽 (點擊進入小分類)</span>
+        <span>🏪 各分店業績總覽 (點擊卡片進入小分類)</span>
         <span style="font-size:11px;color:var(--muted);">共 ${rawWorkbook.stores.length} 店</span>
       </div>
       <div class="store-grid">${cards}</div>
@@ -1269,14 +1507,16 @@ function renderMainDetail() {
     });
 
     let list = Object.values(map).map(item => {
-      const targetSales = item.allSales * (appState.targetSharePct / 100);
-      item.gap = item.stdSales - targetSales;
+      item.targetSales = item.allSales * (appState.targetSharePct / 100);
+      item.gap = item.stdSales - item.targetSales;
+      item.actualSharePct = item.allSales > 0 ? (item.stdSales / item.allSales) * 100 : 0;
       item.gpRate = item.viewSales > 0 ? (item.viewGp / item.viewSales) * 100 : 0;
       return item;
     });
 
     if (appState.subSortBy === 'sales_desc') list.sort((a, b) => b.viewSales - a.viewSales);
     if (appState.subSortBy === 'gap_asc') list.sort((a, b) => a.gap - b.gap);
+    if (appState.subSortBy === 'gap_desc') list.sort((a, b) => b.gap - a.gap);
     if (appState.subSortBy === 'gp_desc') list.sort((a, b) => b.viewGp - a.viewGp);
 
     const shown = list.slice(0, 80);
@@ -1288,23 +1528,48 @@ function renderMainDetail() {
         <span style="font-size:11px;color:var(--muted);">顯示前 ${shown.length} / ${list.length} 類</span>
       </div>
       <div class="sub-list">
-        ${shown.map(it => `
-          <div class="sub-card ${it.gap < 0 ? 'gap-neg' : 'gap-pos'}" onclick="drillToSubcatItems('${it.subCode}', '${it.gpNo}')">
-            <div class="sub-top">
+        ${shown.map(it => {
+          const borderCls = appState.stdEnabled ? (it.gap < 0 ? 'gap-neg' : 'gap-pos') : '';
+          const stdStrip = appState.stdEnabled ? `
+            <div class="std-compare-box">
               <div>
-                <div class="sub-code">${it.subCode} · ${it.gpName}</div>
-                <div class="sub-name">${it.subName}</div>
+                <div class="std-cmp-lbl">⭐ ${appState.stdStore}實績</div>
+                <div class="std-cmp-val">${fmtNum(it.stdSales)}</div>
               </div>
-              <div class="sub-amt c-accent">${fmtNum(it.viewSales)} <span style="font-size:10px;color:var(--muted);">元</span></div>
+              <div>
+                <div class="std-cmp-lbl">實際占比</div>
+                <div class="std-cmp-val">${it.actualSharePct.toFixed(1)}%</div>
+              </div>
+              <div>
+                <div class="std-cmp-lbl">基準(${appState.targetSharePct}%)</div>
+                <div class="std-cmp-val">${fmtNum(it.targetSales)}</div>
+              </div>
+              <div>
+                <div class="std-cmp-lbl">標準店差異</div>
+                <div class="std-cmp-val ${it.gap >= 0 ? 'c-green' : 'c-red'}">${it.gap >= 0 ? '+' : ''}${fmtNum(it.gap)}</div>
+              </div>
             </div>
-            <div class="sub-grid-4">
-              <div><div class="sc-m-lbl">銷量</div><div class="sc-m-val">${fmtNum(it.viewQty)}</div></div>
-              <div><div class="sc-m-lbl">粗利額</div><div class="sc-m-val">${fmtNum(it.viewGp)}</div></div>
-              <div><div class="sc-m-lbl">粗利率</div><div class="sc-m-val">${it.gpRate.toFixed(1)}%</div></div>
-              <div><div class="sc-m-lbl">${appState.stdStore}缺口</div><div class="sc-m-val ${it.gap>=0?'c-green':'c-red'}">${it.gap>=0?'+':''}${fmtNum(it.gap)}</div></div>
+          ` : '';
+
+          return `
+            <div class="sub-card ${borderCls}" onclick="drillToSubcatItems('${it.subCode}', '${it.gpNo}')">
+              <div class="sub-top">
+                <div>
+                  <div class="sub-code">${it.subCode} · ${it.gpName}</div>
+                  <div class="sub-name">${it.subName}</div>
+                </div>
+                <div class="sub-amt c-accent">${fmtNum(it.viewSales)} <span style="font-size:10px;color:var(--muted);">元</span></div>
+              </div>
+              <div class="sub-grid-4">
+                <div><div class="sc-m-lbl">檢視銷量</div><div class="sc-m-val">${fmtNum(it.viewQty)}</div></div>
+                <div><div class="sc-m-lbl">檢視粗利</div><div class="sc-m-val">${fmtNum(it.viewGp)}</div></div>
+                <div><div class="sc-m-lbl">毛利率</div><div class="sc-m-val">${it.gpRate.toFixed(1)}%</div></div>
+                <div><div class="sc-m-lbl">全國總額</div><div class="sc-m-val">${fmtNum(it.allSales)}</div></div>
+              </div>
+              ${stdStrip}
             </div>
-          </div>
-        `).join('')}
+          `;
+        }).join('')}
       </div>
     `;
     return;
@@ -1366,9 +1631,10 @@ function renderMainDetail() {
     if (appState.itemSortBy === 'qty_desc') items.sort((a, b) => b.totalQty - a.totalQty);
     if (appState.itemSortBy === 'gp_desc') items.sort((a, b) => b.totalGp - a.totalGp);
     if (appState.itemSortBy === 'margin_desc') items.sort((a, b) => b.gpRate - a.gpRate);
-    if (appState.itemSortBy === 'std_sales_desc') items.sort((a, b) => b.stdSales - a.stdSales);
-    if (appState.itemSortBy === 'std_gap_asc') items.sort((a, b) => a.stdGap - b.stdGap);
-    if (appState.itemSortBy === 'std_zero_sold') {
+    if (appState.stdEnabled && appState.itemSortBy === 'std_sales_desc') items.sort((a, b) => b.stdSales - a.stdSales);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_gap_asc') items.sort((a, b) => a.stdGap - b.stdGap);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_gap_desc') items.sort((a, b) => b.stdGap - a.stdGap);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_zero_sold') {
       items = items.filter(it => it.stdSales === 0 && it.allStoreSales > 0);
       items.sort((a, b) => b.allStoreSales - a.allStoreSales);
     }
@@ -1397,11 +1663,11 @@ function renderMainDetail() {
       if (live) return live;
       return {
         jan: m.jan, itemName: m.itemName, gpName: m.gpName, subCode: m.subCode,
-        totalSales: 0, totalQty: 0, totalGp: 0, stdSales: 0, byStore: {}
+        totalSales: 0, totalQty: 0, totalGp: 0, allStoreSales: 0, stdSales: 0, byStore: {}
       };
     });
 
-    const sumAllSales = enriched.reduce((a, x) => a + x.totalSales, 0);
+    const sumAllSales = enriched.reduce((a, x) => a + x.allStoreSales, 0);
     const sumStdSales = enriched.reduce((a, x) => a + x.stdSales, 0);
 
     container.innerHTML = `
@@ -1416,7 +1682,7 @@ function renderMainDetail() {
       <div class="memo-summary">
         <div><div class="sc-m-lbl">暫存品項數</div><div class="sc-m-val c-amber" style="font-size:16px;">${memoList.length} 支</div></div>
         <div><div class="sc-m-lbl">全國合計売上</div><div class="sc-m-val c-accent" style="font-size:16px;">${fmtNum(sumAllSales)}</div></div>
-        <div><div class="sc-m-lbl">${appState.stdStore} 合計売上</div><div class="sc-m-val c-green" style="font-size:16px;">${fmtNum(sumStdSales)}</div></div>
+        <div><div class="sc-m-lbl">${appState.stdEnabled ? `${appState.stdStore} 合計` : '標準店比較'}</div><div class="sc-m-val c-green" style="font-size:16px;">${appState.stdEnabled ? fmtNum(sumStdSales) : '未啟用'}</div></div>
       </div>
 
       ${enriched.length === 0 ? `
@@ -1441,6 +1707,7 @@ function renderAll() {
     document.getElementById('metaStatus').innerHTML = '<span>請先匯入 Excel 報表檔案以啟動戰情看板</span>';
     document.getElementById('emptyHeroBox').style.display = 'block';
     document.getElementById('workspaceContainer').style.display = 'none';
+    document.getElementById('stdControlBar').style.display = 'none';
     document.getElementById('editToggleBtn').style.display = 'none';
     document.getElementById('exportBtn').style.display = 'none';
     return;
@@ -1448,14 +1715,33 @@ function renderAll() {
 
   document.getElementById('emptyHeroBox').style.display = 'none';
   document.getElementById('workspaceContainer').style.display = 'block';
+  document.getElementById('stdControlBar').style.display = 'flex';
   document.getElementById('editToggleBtn').style.display = 'inline-flex';
   document.getElementById('exportBtn').style.display = 'inline-flex';
 
+  // 更新頂部常駐標準店積木：勾選狀態 + 下拉選單 + 基準模式
+  const stdBar = document.getElementById('stdControlBar');
+  const toggleBtn = document.getElementById('stdEnableToggle');
+  const inputsGroup = document.getElementById('stdInputsGroup');
+
+  stdBar.classList.toggle('disabled-bar', !appState.stdEnabled);
+  toggleBtn.innerHTML = appState.stdEnabled ? '☑️ 啟用標準店' : '⬜ 不設標準店';
+  inputsGroup.style.display = appState.stdEnabled ? 'inline-flex' : 'none';
+
+  const stdSelect = document.getElementById('quickStdStore');
+  stdSelect.innerHTML = rawWorkbook.stores.map(st => {
+    const sh = computeStoreActualShare(st).toFixed(1);
+    return `<option value="${st}" ${st === appState.stdStore ? 'selected' : ''}>${st} (${sh}%)</option>`;
+  }).join('');
+
+  document.getElementById('quickTargetMode').value = appState.targetMode;
+  const pctInput = document.getElementById('quickTargetPct');
+  pctInput.value = appState.targetSharePct;
+  pctInput.disabled = (appState.targetMode !== 'custom');
+
   document.getElementById('periodBadge').textContent = rawWorkbook.period;
-  document.getElementById('metaStatus').innerHTML = `
-    <span>📄 ${rawWorkbook.fileName}</span>
-    <span class="std-tag">⭐ 標準店：${appState.stdStore} (目標占比 ${appState.targetSharePct}%)</span>
-  `;
+  document.getElementById('metaStatus').innerHTML = `<span>📄 ${rawWorkbook.fileName}</span>`;
+
   const hasClip = !!clipboardBlock;
   document.getElementById('topPasteBtn').style.display = (hasClip && isEditMode) ? 'inline-flex' : 'none';
   document.getElementById('bottomPasteBtn').style.display = (hasClip && isEditMode) ? 'inline-flex' : 'none';
@@ -1635,22 +1921,9 @@ function saveBlockGear() {
 }
 
 function openMasterGear() {
-  const storeOpts = rawWorkbook.stores.map(st =>
-    `<option value="${st}" ${st === appState.stdStore ? 'selected' : ''}>${st}</option>`
-  ).join('');
   const savedTpls = JSON.parse(localStorage.getItem('bi_3tier_tpls') || '[]');
 
   document.getElementById('masterModalBody').innerHTML = `
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label">⭐ 設定標準店代號 (計算落差基準)</label>
-        <select class="form-control" id="mg_stdStore">${storeOpts}</select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">🎯 標準店目標占比 (%)</label>
-        <input type="number" class="form-control" id="mg_targetPct" value="${appState.targetSharePct}" step="0.5">
-      </div>
-    </div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">戰情室主標題</label>
@@ -1665,9 +1938,9 @@ function openMasterGear() {
         </select>
       </div>
     </div>
-    <button class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="saveMasterGear()">✅ 套用格局與標準店設定</button>
+    <button class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="saveMasterGear()">✅ 套用格局設定</button>
 
-    <div class="form-label" style="color:var(--accent);">📦 樣板庫 (儲存或匯入整套三層積木配置)</div>
+    <div class="form-label" style="color:var(--accent);">📦 樣板庫 (儲存或套用整套三層積木配置)</div>
     ${savedTpls.map((t, i) => `
       <div class="tpl-card">
         <div style="font-size:13px;font-weight:700;">⭐ ${t.name}</div>
@@ -1687,8 +1960,6 @@ function openMasterGear() {
 }
 
 function saveMasterGear() {
-  appState.stdStore = document.getElementById('mg_stdStore').value;
-  appState.targetSharePct = parseFloat(document.getElementById('mg_targetPct').value) || 15;
   appState.title = document.getElementById('mg_title').value || appState.title;
   appState.gridCols = parseInt(document.getElementById('mg_gridCols').value, 10) || 2;
   closeModal('masterModal');
