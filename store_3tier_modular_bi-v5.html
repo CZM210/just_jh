@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>門市營運三層積木 BI 戰情室 v5</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #070b14;
+    --card: #101829;
+    --card-alt: #0b111e;
+    --border: #1e2d4a;
+    --text: #f1f5f9;
+    --muted: #8b9bb4;
+    --accent: #38bdf8;
+    --accent-bg: rgba(56, 189, 248, 0.14);
+    --green: #10b981;
+    --red: #f43f5e;
+    --amber: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 12px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    padding-bottom: 100px;
+  }
+  /* Top Header */
+  .topbar {
+    background: linear-gradient(145deg, #131c31, #0b1120);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .app-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 7px; letter-spacing: 0.3px; }
+  .badge-pill {
+    font-size: 11px; color: var(--accent); background: var(--accent-bg);
+    border: 1px solid rgba(56,189,248,0.3); padding: 3px 9px; border-radius: 99px; white-space: nowrap;
+  }
+  .meta-line {
+    font-size: 11.5px; color: var(--muted); margin: 7px 0 10px 0;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+
+  /* Always-Visible Standard Store & Target Bar with Toggle Checkbox */
+  .std-control-bar {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.38);
+    border-radius: 11px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    transition: 0.15s;
+  }
+  .std-control-bar.disabled-bar {
+    background: rgba(30, 41, 59, 0.45);
+    border-color: #334155;
+  }
+  .std-check-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    user-select: none;
+  }
+  .std-control-bar.disabled-bar .std-check-toggle {
+    background: #1e293b;
+    border-color: #475569;
+    color: #94a3b8;
+  }
+  .std-ctrl-inputs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  .std-ctrl-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fde68a;
+  }
+  .std-select {
+    background: #0b111e;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+    font-weight: 800;
+    font-size: 12.5px;
+    border-radius: 7px;
+    padding: 4px 7px;
+    outline: none;
+  }
+  .std-num-input {
+    width: 58px;
+    background: #0b111e;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+    font-weight: 800;
+    font-size: 12.5px;
+    border-radius: 7px;
+    padding: 4px 5px;
+    text-align: center;
+    outline: none;
+  }
+  .std-num-input:disabled {
+    opacity: 0.45;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
+  .btn {
+    border: 1px solid transparent; border-radius: 10px; padding: 7px 12px;
+    font-size: 12.5px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; }
+  .btn-gear { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+  .btn-edit-active { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: var(--amber); }
+  .btn-export { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+  .btn-paste { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.4); }
+  .btn-danger { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
+  .btn-sm { padding: 5px 9px; font-size: 11.5px; border-radius: 8px; }
+
+  /* Empty State Hero (Before Import) */
+  .empty-hero {
+    background: linear-gradient(160deg, #101829, #0b111e);
+    border: 1.5px dashed #2a3f66;
+    border-radius: 18px;
+    padding: 36px 20px;
+    text-align: center;
+    margin-top: 10px;
+  }
+  .empty-hero-icon { font-size: 42px; margin-bottom: 10px; }
+  .empty-hero-title { font-size: 17px; font-weight: 800; color: #f8fafc; margin-bottom: 6px; }
+  .empty-hero-desc {
+    font-size: 12.5px; color: var(--muted); line-height: 1.6;
+    max-width: 420px; margin: 0 auto 18px auto;
+  }
+  .sheet-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+  .sheet-tag {
+    background: #162238; border: 1px solid #293e63; color: #7dd3fc;
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px;
+  }
+
+  /* 4-Tab Navigation */
+  .nav-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    background: #0d1424; padding: 5px; border-radius: 12px;
+    border: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .nav-tab {
+    background: transparent; border: none; color: var(--muted);
+    padding: 9px 4px; border-radius: 9px; font-size: 12px; font-weight: 800;
+    cursor: pointer; transition: 0.15s; text-align: center;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+  }
+  .nav-tab.active {
+    background: linear-gradient(135deg, #1d4ed8, #0369a1);
+    color: #fff; box-shadow: 0 2px 10px rgba(2, 132, 199, 0.35);
+  }
+  .memo-badge {
+    background: var(--amber); color: #090e1a; font-size: 10px; font-weight: 900;
+    padding: 1px 5px; border-radius: 99px; min-width: 16px;
+  }
+
+  /* Filter / Switch Bar */
+  .filter-bar {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px;
+    padding: 11px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .pill-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .filter-label { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-right: 2px; }
+  .toggle-pill {
+    background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+    padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 4px;
+    transition: 0.12s;
+  }
+  .toggle-pill.active {
+    background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: #fff;
+  }
+  .toggle-pill.std-pill.active {
+    background: rgba(245, 158, 11, 0.22); border-color: var(--amber); color: #fde68a;
+  }
+  .toggle-pill.select-all-btn {
+    background: rgba(168, 85, 247, 0.16); border-color: rgba(168, 85, 247, 0.45); color: #e9d5ff;
+  }
+  .search-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .input-dark {
+    width: 100%; background: #0b111e; border: 1px solid #334155; color: #f8fafc;
+    border-radius: 8px; padding: 8px 10px; font-size: 12.5px; outline: none;
+  }
+  .input-dark:focus { border-color: var(--accent); }
+
+  /* Modular Grid Canvas */
+  .canvas-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px;
+  }
+  .block {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px; position: relative; display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden;
+  }
+  .block.span-1 { grid-column: span 1; }
+  .block.span-2 { grid-column: span 2; }
+  .block.span-3 { grid-column: span 3; }
+  .block.h-compact { min-height: 86px; padding: 10px 12px; }
+  .block.h-normal { min-height: 114px; }
+  .block.h-tall { min-height: 205px; }
+  .block.alert-border { border: 1.5px solid var(--red); }
+
+  /* Edit Mode Visibility */
+  .block-tools-row, .add-bar, .edit-only { display: none !important; }
+  body.edit-mode .block-tools-row { display: flex !important; }
+  body.edit-mode .add-bar { display: flex !important; }
+  body.edit-mode .edit-only { display: inline-flex !important; }
+
+  .block-head { display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; }
+  .block-tools-row { justify-content: flex-end; align-items: center; gap: 4px; }
+  .block-title {
+    font-size: 12.5px; color: #cbd5e1; font-weight: 800; line-height: 1.35;
+    word-break: keep-all; overflow-wrap: break-word;
+  }
+  .icon-btn {
+    background: rgba(30, 41, 59, 0.9); border: 1px solid #334155; color: #94a3b8;
+    border-radius: 6px; width: 22px; height: 22px; font-size: 11px;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: #fff; }
+  .icon-btn.copied { border-color: var(--purple); color: #d8b4fe; background: rgba(168,85,247,0.25); }
+
+  .kpi-val { font-size: 23px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; }
+  .kpi-unit { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-left: 3px; }
+  .kpi-sub { font-size: 10.5px; color: #64748b; margin-top: 4px; }
+
+  /* Visual Charts */
+  .pie-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; }
+  .block.span-2 .pie-wrap, .block.span-3 .pie-wrap { flex-direction: row; justify-content: space-around; gap: 16px; }
+  .pie-svg { width: 108px; height: 108px; flex-shrink: 0; }
+  .block.span-2 .pie-svg { width: 122px; height: 122px; }
+  .pie-legend { width: 100%; display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; }
+  .legend-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .legend-name { display: flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-right: 6px; }
+  .legend-pct { font-weight: 800; color: #f8fafc; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+  .hbar-list { display: flex; flex-direction: column; gap: 8px; }
+  .hbar-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; margin-bottom: 3px; }
+  .hbar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; }
+  .hbar-num { flex-shrink: 0; font-variant-numeric: tabular-nums; color: #f8fafc; }
+  .hbar-track { height: 7px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+  .hbar-fill { height: 100%; border-radius: 99px; }
+
+  .vbar-wrap { display: flex; align-items: flex-end; justify-content: space-around; height: 120px; padding-top: 16px; gap: 6px; border-bottom: 1px solid #1e293b; }
+  .vbar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+  .vbar-val { font-size: 9.5px; color: #cbd5e1; margin-bottom: 2px; font-weight: 700; }
+  .vbar-stick { width: 66%; max-width: 28px; border-radius: 4px 4px 0 0; min-height: 4px; }
+  .vbar-lbl { font-size: 10px; color: var(--muted); margin-top: 4px; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .gauge-wrap { display: flex; justify-content: center; align-items: center; }
+  .gauge-svg { width: 145px; height: 80px; overflow: visible; }
+
+  /* Store Cards (Tier 1) */
+  .section-title {
+    font-size: 13px; font-weight: 800; color: var(--accent); margin: 12px 0 8px 0;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .store-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  @media (min-width: 720px) { .store-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .store-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px;
+    padding: 12px; cursor: pointer; transition: 0.15s;
+  }
+  .store-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .store-card.is-std { border: 1.5px solid var(--amber); background: linear-gradient(160deg, #171e32, #11192c); }
+  .sc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 4px; }
+  .sc-code { font-size: 16px; font-weight: 900; letter-spacing: 0.5px; }
+  .sc-badge { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: #1e293b; color: #cbd5e1; }
+  .sc-badge.std { background: rgba(245, 158, 11, 0.22); color: #fbbf24; font-weight: 800; }
+  .set-std-mini {
+    background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fbbf24; border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 700; cursor: pointer;
+  }
+  .sc-sales { font-size: 19px; font-weight: 800; margin-bottom: 7px; font-variant-numeric: tabular-nums; }
+  .sc-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card-alt); padding: 6px; border-radius: 8px; text-align: center; }
+  .sc-m-lbl { font-size: 9.5px; color: var(--muted); }
+  .sc-m-val { font-size: 11.5px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  /* Subcategory Cards (Tier 2) */
+  .sub-list { display: flex; flex-direction: column; gap: 8px; }
+  .sub-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px 12px; cursor: pointer;
+  }
+  .sub-card:hover { border-color: var(--accent); }
+  .sub-card.gap-neg { border-left: 3.5px solid var(--red); }
+  .sub-card.gap-pos { border-left: 3.5px solid var(--green); }
+  .sub-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 7px; }
+  .sub-code { font-size: 10.5px; color: var(--accent); font-family: monospace; font-weight: 700; }
+  .sub-name { font-size: 13.5px; font-weight: 800; color: #f8fafc; margin-top: 1px; }
+  .sub-amt { font-size: 16px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sub-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--card-alt); padding: 6px; border-radius: 8px; text-align: center; }
+
+  /* Standard Store Comparison Strip */
+  .std-compare-box {
+    margin-top: 7px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    border-radius: 8px;
+    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    text-align: center;
+  }
+  .std-cmp-lbl { font-size: 9.5px; color: #d97706; font-weight: 700; }
+  .std-cmp-val { font-size: 11.5px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums; color: #fef3c7; }
+
+  /* Item Mini Cards (Tier 3) */
+  .item-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }
+  @media (min-width: 680px) { .item-grid { grid-template-columns: repeat(2, 1fr); } }
+  .item-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px;
+    position: relative;
+  }
+  .item-card.is-pinned { border-color: rgba(245, 158, 11, 0.55); }
+  .ic-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .ic-jan { font-size: 10.5px; color: var(--muted); font-family: monospace; }
+  .ic-name { font-size: 13.5px; font-weight: 800; line-height: 1.35; margin-top: 2px; }
+  .ic-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+  .ic-total-amt { font-size: 16px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .ic-total-sub { font-size: 10.5px; color: var(--muted); }
+  .pin-btn {
+    background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+    border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+  }
+  .pin-btn.pinned {
+    background: rgba(245, 158, 11, 0.22); border-color: var(--amber); color: #fde68a;
+  }
+  .ic-store-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b;
+  }
+  .ic-store-cell {
+    background: var(--card-alt); border: 1px solid #1e293b; border-radius: 7px;
+    padding: 5px 4px; text-align: center;
+  }
+  .ic-store-cell.is-std { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); }
+  .ic-store-cell.zero-sale { opacity: 0.45; }
+  .ic-sc-no { font-size: 10.5px; font-weight: 800; color: #cbd5e1; }
+  .ic-sc-amt { font-size: 12px; font-weight: 800; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .ic-sc-qty { font-size: 10px; color: var(--muted); }
+
+  /* Memo Page Styling */
+  .memo-summary {
+    background: linear-gradient(145deg, #161f35, #0f1626);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 14px; padding: 12px; margin-bottom: 12px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+  }
+  .memo-note-input {
+    width: 100%; background: #0b111e; border: 1px solid #334155; color: #fde68a;
+    border-radius: 7px; padding: 6px 8px; font-size: 12px; margin-top: 8px; outline: none;
+  }
+  .memo-note-input:focus { border-color: var(--amber); }
+
+  /* Keyword Quick Chips */
+  .kw-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .kw-chip {
+    background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd; border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+  }
+  .kw-chip.active { background: var(--accent); color: #070b14; font-weight: 800; }
+
+  .empty-box {
+    background: var(--card); border: 1px dashed #334155; border-radius: 12px;
+    padding: 24px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5;
+  }
+
+  /* Colors */
+  .c-green { color: var(--green) !important; }
+  .c-red { color: var(--red) !important; }
+  .c-amber { color: var(--amber) !important; }
+  .c-accent { color: var(--accent) !important; }
+  .c-text { color: var(--text); }
+
+  /* Add Bar */
+  .add-bar {
+    margin: 10px 0 14px 0; border: 1px dashed #334155; border-radius: 12px;
+    padding: 9px; flex-wrap: wrap; justify-content: center; gap: 6px;
+    background: rgba(17, 25, 44, 0.5);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85);
+    display: none; align-items: flex-end; justify-content: center; z-index: 999;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    background: #111827; border-top: 1px solid #334155;
+    border-radius: 20px 20px 0 0; width: 100%; max-width: 660px;
+    max-height: 90vh; overflow-y: auto; padding: 18px;
+  }
+  @media (min-width: 660px) {
+    .modal-backdrop { align-items: center; }
+    .modal-sheet { border-radius: 16px; border: 1px solid #334155; }
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #1f2937; padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .modal-title { font-size: 15.5px; font-weight: 800; }
+  .form-group { margin-bottom: 10px; }
+  .form-label { display: block; font-size: 11.5px; color: #94a3b8; margin-bottom: 4px; font-weight: 600; }
+  .form-control {
+    width: 100%; background: #1e293b; border: 1px solid #334155; color: #f8fafc;
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none; font-family: inherit;
+  }
+  textarea.form-control { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .chip-box { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; max-height: 90px; overflow-y: auto; }
+  .chip { background: #0f172a; border: 1px solid #334155; color: #bae6fd; border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer; }
+  .chip-fn { border-color: rgba(168, 85, 247, 0.45); color: #e9d5ff; }
+  .tpl-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title-row">
+    <div class="app-title" id="dashboardTitle">🧱 門市營運三層積木 BI 戰情室</div>
+    <span class="badge-pill" id="periodBadge">等待匯入</span>
+  </div>
+  <div class="meta-line" id="metaStatus"></div>
+
+  <!-- 常駐標準店積木：含勾選/取消勾選開關 + 分店選擇 + 目標依據模式 -->
+  <div class="std-control-bar" id="stdControlBar" style="display:none;">
+    <button class="std-check-toggle" id="stdEnableToggle" onclick="toggleStdEnabled()">
+      ☑️ 啟用標準店
+    </button>
+    <div class="std-ctrl-inputs" id="stdInputsGroup">
+      <div class="std-ctrl-item">
+        <span>店番：</span>
+        <select class="std-select" id="quickStdStore" onchange="changeStdStore(this.value)"></select>
+      </div>
+      <div class="std-ctrl-item">
+        <span>基準：</span>
+        <select class="std-select" id="quickTargetMode" onchange="changeTargetMode(this.value)">
+          <option value="actual">依該店全店占比</option>
+          <option value="equal">全區均分占比</option>
+          <option value="custom">手動自訂 %</option>
+        </select>
+      </div>
+      <div class="std-ctrl-item">
+        <input type="number" class="std-num-input" id="quickTargetPct" value="15" step="0.1" min="0" max="100" onchange="changeTargetPct(this.value)">
+        <span>%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label class="btn btn-primary">
+      ⚡ 匯入 Excel
+      <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+    </label>
+    <button class="btn btn-gear" id="editToggleBtn" style="display:none;" onclick="toggleEditMode()">🛠️ 編輯積木</button>
+    <button class="btn btn-gear edit-only" onclick="openMasterGear()">⚙️ 大齒輪：格局・樣板庫</button>
+    <button class="btn btn-paste edit-only" id="topPasteBtn" style="display:none;" onclick="pasteBlock()">📋 貼上積木</button>
+    <button class="btn btn-export" id="exportBtn" style="display:none;" onclick="exportStandalone()">📤 匯出獨立頁</button>
+  </div>
+</div>
+
+<!-- 空白待機畫面 -->
+<div id="emptyHeroBox" class="empty-hero">
+  <div class="empty-hero-icon">📊</div>
+  <div class="empty-hero-title">尚未載入報表資料</div>
+  <div class="empty-hero-desc">
+    請點擊上方「<strong>⚡ 匯入 Excel</strong>」選擇你的營運分析報表，系統會自動解析以下分頁並建立三層鑽取看板：
+  </div>
+  <div class="sheet-tags">
+    <span class="sheet-tag">📑 貼上_部門</span>
+    <span class="sheet-tag">📑 貼上_小分類</span>
+    <span class="sheet-tag">📑 貼上_單品</span>
+  </div>
+  <label class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">
+    📂 立即選擇 Excel 檔案
+    <input type="file" id="heroFileInput" accept=".xlsx,.xls" hidden>
+  </label>
+</div>
+
+<!-- 戰情室主工作區 -->
+<div id="workspaceContainer" style="display:none;">
+  <div class="nav-tabs">
+    <button class="nav-tab active" id="tab_stores" onclick="switchTab('stores')">🏪 分店總覽</button>
+    <button class="nav-tab" id="tab_subcat" onclick="switchTab('subcat')">📂 小分類</button>
+    <button class="nav-tab" id="tab_items" onclick="switchTab('items')">📦 單品小卡</button>
+    <button class="nav-tab" id="tab_memo" onclick="switchTab('memo')">📌 Memo <span class="memo-badge" id="memoCountBadge">0</span></button>
+  </div>
+
+  <div id="dynamicFilterBar"></div>
+  <div class="canvas-grid" id="canvasGrid"></div>
+
+  <div class="add-bar" id="addBar">
+    <button class="btn btn-gear btn-sm" onclick="addNewBlock('kpi')">＋ KPI卡</button>
+    <button class="btn btn-gear btn-sm" onclick="addNewBlock('gauge')">＋ 達成儀表</button>
+    <button class="btn btn-gear btn-sm" onclick="addNewBlock('donut')">＋ 圓環圖</button>
+    <button class="btn btn-gear btn-sm" onclick="addNewBlock('pie')">＋ 圓餅圖</button>
+    <button class="btn btn-gear btn-sm" onclick="addNewBlock('hbar')">＋ 橫向排行</button>
+    <button class="btn btn-gear btn-sm" onclick="addNewBlock('vbar')">＋ 直立柱狀</button>
+    <button class="btn btn-paste btn-sm" id="bottomPasteBtn" style="display:none;" onclick="pasteBlock()">📋 貼上積木</button>
+  </div>
+
+  <div id="mainDetailSection"></div>
+</div>
+
+<!-- 小齒輪 Modal -->
+<div class="modal-backdrop" id="blockModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div class="modal-title">⚙️ 小齒輪：圖表型態・公式寫入・卡片尺寸</div>
+      <button class="icon-btn" onclick="closeModal('blockModal')">✕</button>
+    </div>
+    <div id="blockModalBody"></div>
+  </div>
+</div>
+
+<!-- 大齒輪 Modal -->
+<div class="modal-backdrop" id="masterModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div class="modal-title">⚙️ 大齒輪：全域格局・樣板庫</div>
+      <button class="icon-btn" onclick="closeModal('masterModal')">✕</button>
+    </div>
+    <div id="masterModalBody"></div>
+  </div>
+</div>
+
+<script>
+// ================= 1. 空白初始狀態 =================
+let hasData = false;
+let rawWorkbook = {
+  fileName: '',
+  period: '',
+  stores: [],
+  deptRows: [],
+  subLeafRows: [],
+  gpNameMap: {},
+  itemRows: []
+};
+
+let clipboardBlock = null;
+let isEditMode = false;
+
+// ================= 2. 全域狀態 =================
+let appState = {
+  title: '門市營運三層積木 BI 戰情室',
+  gridCols: 2,
+  stdEnabled: true,        // 標準店勾選開關 (true=啟用 / false=未勾選關閉比較)
+  stdStore: '',
+  targetMode: 'actual',    // 'actual'(依該店全店實際占比) | 'equal'(全區均分) | 'custom'(手動自訂%)
+  targetSharePct: 15,
+  activeTab: 'stores',
+  subStoreFilter: 'ALL',
+  subGpFilter: 'ALL',
+  subSortBy: 'sales_desc',
+  subSearch: '',
+  itemCheckedStores: [],
+  itemGpFilter: 'ALL',
+  itemSubFilter: 'ALL',
+  itemSortBy: 'sales_desc',
+  itemOnlySold: true,
+  itemSearch: '',
+  itemLimit: 60,
+  memoItems: {},
+  tabBlocks: {
+    stores: [
+      {
+        id: 'st_1', visualType: 'kpi', span: 1, height: 'normal',
+        title: '全區總売上額', sheet: 'dept',
+        formula: 'SUM([sales])', unit: '元', colorMode: 'accent', alertRule: 'none',
+        subText: '全部分店合計'
+      },
+      {
+        id: 'st_2', visualType: 'kpi', span: 1, height: 'normal',
+        title: '全區總粗利額', sheet: 'dept',
+        formula: 'SUM([gpAmt])', unit: '元', colorMode: 'pos_green_neg_red', alertRule: 'none',
+        subText: '整體毛利彙總'
+      },
+      {
+        id: 'st_3', visualType: 'donut', span: 2, height: 'normal',
+        title: '各分店売上佔比結構', sheet: 'dept',
+        groupCol: 'store', valFormula: 'SUM([sales])', topN: 6
+      },
+      {
+        id: 'st_4', visualType: 'hbar', span: 2, height: 'tall',
+        title: '大分類 (GP) 業績排行 Top 6', sheet: 'dept',
+        groupCol: 'gpName', valFormula: 'SUM([sales])', topN: 6
+      }
+    ],
+    subcat: [
+      {
+        id: 'sc_1', visualType: 'kpi', span: 1, height: 'compact',
+        title: '篩選範圍總売上', sheet: 'sub',
+        formula: 'SUM([sales])', unit: '元', colorMode: 'accent', alertRule: 'none',
+        subText: '隨上方範圍連動'
+      },
+      {
+        id: 'sc_2', visualType: 'kpi', span: 1, height: 'compact',
+        title: '篩選範圍粗利率', sheet: 'sub',
+        formula: 'SUM([gpAmt]) / SUM([sales]) * 100', unit: '%', colorMode: 'pos_green_neg_red', alertRule: 'none',
+        subText: '加權平均毛利率'
+      },
+      {
+        id: 'sc_3', visualType: 'pie', span: 2, height: 'normal',
+        title: '小分類売上結構佔比', sheet: 'sub',
+        groupCol: 'subName', valFormula: 'SUM([sales])', topN: 6
+      },
+      {
+        id: 'sc_4', visualType: 'hbar', span: 2, height: 'tall',
+        title: '小分類粗利額排行 Top 6', sheet: 'sub',
+        groupCol: 'subName', valFormula: 'SUM([gpAmt])', topN: 6
+      }
+    ],
+    items: [
+      {
+        id: 'it_1', visualType: 'kpi', span: 1, height: 'compact',
+        title: '篩選單品總銷量', sheet: 'item',
+        formula: 'SUM([qty])', unit: '件', colorMode: 'text', alertRule: 'none',
+        subText: '隨分店與關鍵字連動'
+      },
+      {
+        id: 'it_2', visualType: 'kpi', span: 1, height: 'compact',
+        title: '篩選單品總売上', sheet: 'item',
+        formula: 'SUM([sales])', unit: '元', colorMode: 'accent', alertRule: 'none',
+        subText: '隨分店與關鍵字連動'
+      }
+    ]
+  }
+};
+
+try {
+  const savedMemo = localStorage.getItem('bi_store_memo_v1');
+  if (savedMemo) appState.memoItems = JSON.parse(savedMemo);
+  const savedPrefs = JSON.parse(localStorage.getItem('bi_std_prefs_v2') || '{}');
+  if (savedPrefs.stdEnabled !== undefined) appState.stdEnabled = savedPrefs.stdEnabled;
+  if (savedPrefs.stdStore) appState.stdStore = savedPrefs.stdStore;
+  if (savedPrefs.targetMode) appState.targetMode = savedPrefs.targetMode;
+  if (savedPrefs.targetSharePct !== undefined) appState.targetSharePct = savedPrefs.targetSharePct;
+} catch(e) {}
+
+function persistMemo() {
+  try { localStorage.setItem('bi_store_memo_v1', JSON.stringify(appState.memoItems)); } catch(e) {}
+}
+function persistStdPrefs() {
+  try {
+    localStorage.setItem('bi_std_prefs_v2', JSON.stringify({
+      stdEnabled: appState.stdEnabled,
+      stdStore: appState.stdStore,
+      targetMode: appState.targetMode,
+      targetSharePct: appState.targetSharePct
+    }));
+  } catch(e) {}
+}
+
+const PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#f43f5e', '#ec4899', '#14b8a6', '#6366f1'];
+
+// ================= 3. 標準店與目標動態計算 =================
+function computeStoreActualShare(storeCode) {
+  const totalAll = rawWorkbook.deptRows.reduce((a, r) => a + r.sales, 0);
+  if (totalAll <= 0) return 0;
+  const storeSum = rawWorkbook.deptRows.filter(r => r.store === storeCode).reduce((a, r) => a + r.sales, 0);
+  return (storeSum / totalAll) * 100;
+}
+
+function syncTargetPctByMode() {
+  if (appState.targetMode === 'actual' && appState.stdStore) {
+    appState.targetSharePct = Number(computeStoreActualShare(appState.stdStore).toFixed(1));
+  } else if (appState.targetMode === 'equal') {
+    const cnt = Math.max(1, rawWorkbook.stores.length);
+    appState.targetSharePct = Number((100 / cnt).toFixed(1));
+  }
+}
+
+function toggleStdEnabled() {
+  appState.stdEnabled = !appState.stdEnabled;
+  if (!appState.stdEnabled) {
+    if (appState.subSortBy.startsWith('gap_')) appState.subSortBy = 'sales_desc';
+    if (appState.itemSortBy.startsWith('std_')) appState.itemSortBy = 'sales_desc';
+  }
+  persistStdPrefs();
+  renderAll();
+}
+
+function changeStdStore(newStore) {
+  appState.stdStore = newStore;
+  appState.stdEnabled = true;
+  syncTargetPctByMode();
+  persistStdPrefs();
+  renderAll();
+}
+
+function changeTargetMode(newMode) {
+  appState.targetMode = newMode;
+  syncTargetPctByMode();
+  persistStdPrefs();
+  renderAll();
+}
+
+function changeTargetPct(newVal) {
+  const n = parseFloat(newVal);
+  appState.targetMode = 'custom';
+  appState.targetSharePct = isNaN(n) ? 15 : n;
+  persistStdPrefs();
+  renderAll();
+}
+
+function setAsStdStore(e, storeCode) {
+  e.stopPropagation();
+  changeStdStore(storeCode);
+}
+
+function toggleEditMode() {
+  isEditMode = !isEditMode;
+  document.body.classList.toggle('edit-mode', isEditMode);
+  const btn = document.getElementById('editToggleBtn');
+  btn.classList.toggle('btn-edit-active', isEditMode);
+  btn.textContent = isEditMode ? '✅ 完成編輯' : '🛠️ 編輯積木';
+}
+
+// ================= 4. 智慧報表清洗與解析 =================
+function toNum(v) {
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
+  if (v === null || v === undefined || v === '') return 0;
+  const n = parseFloat(String(v).replace(/[,%$\s]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
+function normCode(v, padLen = 0) {
+  if (v === null || v === undefined || v === '') return '';
+  let s = String(v).trim();
+  if (s.endsWith('.0')) s = s.slice(0, -2);
+  if (padLen > 0 && /^\d+$/.test(s) && s.length < padLen) s = s.padStart(padLen, '0');
+  return s;
+}
+
+function fmtNum(n, dec = 0) {
+  if (n === null || n === undefined || isNaN(n)) return '-';
+  return Number(n).toLocaleString('zh-TW', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function ingestRecords(fileName, deptRaw, subRaw, itemRaw) {
+  const storeSet = new Set();
+  const gpMap = {};
+  let periodStr = '';
+
+  const deptRows = [];
+  (deptRaw || []).forEach(r => {
+    const store = normCode(r['店番(Store No)'] ?? r['店番 (Store No)']);
+    if (!store) return;
+    const gpNo = normCode(r['大分類(GP)番号(Division No)'], 2);
+    const gpName = String(r['大分類(GP)名称(Division name)'] || '').trim();
+    if (!gpNo || gpName.toUpperCase() === 'TOTAL' || gpName === '合計') return;
+
+    storeSet.add(store);
+    if (!periodStr && r['集計期間(Period)']) periodStr = String(r['集計期間(Period)']).slice(0, 10);
+    if (gpNo && gpName) gpMap[gpNo] = gpName;
+
+    const rawSales = r['売上額_期間計(Sales Amount_Period)'];
+    const sales = (rawSales !== null && rawSales !== undefined && rawSales !== '') ? toNum(rawSales) : toNum(r['數值_売上']);
+    const rawQty = r['売上数_期間計(No.of Goods_Period)'];
+    const qty = (rawQty !== null && rawQty !== undefined && rawQty !== '') ? toNum(rawQty) : toNum(r['數值_數量']);
+    const rawGp = r['粗利_期間計(Gross Profit Amount_Period)'];
+    const gpAmt = (rawGp !== null && rawGp !== undefined && rawGp !== '') ? toNum(rawGp) : toNum(r['數值_粗利']);
+    const disc = toNum(r['値引額_期間計(Discount Amount_Period)']);
+    const cust = toNum(r['客数_期間計(No.of Customer_Period)']);
+
+    deptRows.push({ store, gpNo, gpName, sales, disc, qty, cust, gpAmt });
+  });
+
+  const subLeafRows = [];
+  (subRaw || []).forEach(r => {
+    const store = normCode(r['店番(Store No)'] ?? r['店番 (Store No)']);
+    if (!store) return;
+    storeSet.add(store);
+
+    const divCatNo = normCode(r['GP/部門 (Division/Category No.)']);
+    const subCode = normCode(r['小分類 (Product Group No.)'], 6);
+    const name = String(r['小分類名称 (Division/Category/Product Group Name)'] || '').trim();
+
+    if (!subCode && divCatNo.length <= 2 && name && name.toUpperCase() !== 'TOTAL') {
+      gpMap[divCatNo.padStart(2, '0')] = name;
+    }
+    if (!subCode) return;
+
+    const gpNo = subCode.slice(0, 2);
+    const rawSales = r['売上額_期間計(Sales Amount_Period)'];
+    const sales = (rawSales !== null && rawSales !== undefined && rawSales !== '') ? toNum(rawSales) : toNum(r['數值_売上']);
+    const rawQty = r['売上数_期間計(No.of Goods_Period)'];
+    const qty = (rawQty !== null && rawQty !== undefined && rawQty !== '') ? toNum(rawQty) : toNum(r['數值_數量']);
+    const rawGp = r['粗利_期間計(Gross Profit Amount_Period)'];
+    const gpAmt = (rawGp !== null && rawGp !== undefined && rawGp !== '') ? toNum(rawGp) : toNum(r['數值_粗利']);
+    const disc = toNum(r['値引額_期間計(Discount Amount_Period)']);
+    const cust = toNum(r['客数_期間計(No.of Customer_Period)']);
+
+    subLeafRows.push({
+      store, gpNo, gpName: gpMap[gpNo] || gpNo,
+      subCode, subName: name,
+      sales, disc, qty, cust, gpAmt
+    });
+  });
+
+  const itemRows = [];
+  (itemRaw || []).forEach(r => {
+    const store = normCode(r['店番 (Store No)'] ?? r['店番(Store No)']);
+    if (!store) return;
+    storeSet.add(store);
+
+    const jan = normCode(r['EAN(JAN)コード (No)']);
+    if (!jan) return;
+    const itemName = String(r['商品名 (Description)'] || '').trim();
+    const gpNo = normCode(r['大分類(GP) (Division)'], 2);
+    const catNo = normCode(r['部門 (Category No.)'], 4);
+    const subCode = normCode(r['小分類 (Product Group Code)'], 6);
+
+    const rawSales = r['売上額 (Price per Customer)'];
+    const sales = (rawSales !== null && rawSales !== undefined && rawSales !== '') ? toNum(rawSales) : toNum(r['數值_売上']);
+    const rawQty = r['数量(販売数・重さ) (Quantity)'];
+    const qty = (rawQty !== null && rawQty !== undefined && rawQty !== '') ? toNum(rawQty) : toNum(r['數值_數量']);
+    const rawGp = r['粗利 (Gross Profit Amount)'];
+    const gpAmt = (rawGp !== null && rawGp !== undefined && rawGp !== '') ? toNum(rawGp) : toNum(r['數值_粗利']);
+    const disc = toNum(r['値引額 (Discount Amount)']);
+    const price = toNum(r['売価 (Unit Price)']);
+
+    itemRows.push({
+      store, jan, itemName,
+      gpNo, gpName: gpMap[gpNo] || gpNo,
+      catNo, subCode,
+      sales, qty, disc, price, gpAmt
+    });
+  });
+
+  const sortedStores = Array.from(storeSet).sort();
+  rawWorkbook = {
+    fileName,
+    period: periodStr || new Date().toISOString().slice(0, 10),
+    stores: sortedStores,
+    deptRows,
+    subLeafRows,
+    gpNameMap: gpMap,
+    itemRows
+  };
+
+  if (!sortedStores.includes(appState.stdStore) && sortedStores.length > 0) {
+    appState.stdStore = sortedStores.includes('10005') ? '10005' : sortedStores[0];
+  }
+  syncTargetPctByMode();
+  appState.itemCheckedStores = [...sortedStores];
+  hasData = true;
+}
+
+function getActiveDataset(sheetKey) {
+  if (sheetKey === 'dept') return rawWorkbook.deptRows;
+  if (sheetKey === 'sub') {
+    const kw = (appState.subSearch || '').trim().toLowerCase();
+    return rawWorkbook.subLeafRows.filter(r => {
+      if (appState.subStoreFilter !== 'ALL' && r.store !== appState.subStoreFilter) return false;
+      if (appState.subGpFilter !== 'ALL' && r.gpNo !== appState.subGpFilter) return false;
+      if (kw && !r.subCode.includes(kw) && !r.subName.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+  }
+  if (sheetKey === 'item') {
+    const checkedSet = new Set(appState.itemCheckedStores);
+    const keywords = (appState.itemSearch || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return rawWorkbook.itemRows.filter(r => {
+      if (!checkedSet.has(r.store)) return false;
+      if (appState.itemGpFilter !== 'ALL' && r.gpNo !== appState.itemGpFilter) return false;
+      if (appState.itemSubFilter !== 'ALL' && r.subCode !== appState.itemSubFilter) return false;
+      if (keywords.length > 0) {
+        const hay = (r.jan + ' ' + r.itemName + ' ' + r.subCode).toLowerCase();
+        if (!keywords.every(k => hay.includes(k))) return false;
+      }
+      return true;
+    });
+  }
+  return rawWorkbook.deptRows;
+}
+
+// ================= 5. 公式計算引擎 =================
+function evalBlockFormula(expr, defaultSheet, subsetRows = null) {
+  if (!expr || !String(expr).trim()) return 0;
+  let code = String(expr).trim();
+
+  code = code.replace(/(SUM|AVG|MAX|MIN|COUNT|COUNT_ZERO)\(\s*\[([^\]]+)\]\s*\)/gi, (_, fn, ref) => {
+    let sh = defaultSheet;
+    let field = ref.trim();
+    if (field.includes('!')) {
+      const p = field.split('!');
+      sh = p[0].trim();
+      field = p[1].trim();
+    }
+    const rows = (subsetRows && sh === defaultSheet) ? subsetRows : getActiveDataset(sh);
+    if (!rows || !rows.length) return '0';
+    const vals = rows.map(r => toNum(r[field]));
+    const F = fn.toUpperCase();
+    if (F === 'SUM') return String(vals.reduce((a, b) => a + b, 0));
+    if (F === 'AVG') return String(vals.reduce((a, b) => a + b, 0) / vals.length);
+    if (F === 'MAX') return String(Math.max(...vals));
+    if (F === 'MIN') return String(Math.min(...vals));
+    if (F === 'COUNT') return String(vals.length);
+    if (F === 'COUNT_ZERO') return String(vals.filter(v => v === 0).length);
+    return '0';
+  });
+
+  try {
+    const safe = code.replace(/[^0-9+\-*/().\s]/g, '');
+    if (!safe.trim()) return 0;
+    const res = Function('"use strict";return (' + safe + ')')();
+    return isFinite(res) ? res : 0;
+  } catch (e) { return 0; }
+}
+
+function computeSeries(b) {
+  const rows = getActiveDataset(b.sheet);
+  const buckets = {};
+  rows.forEach(r => {
+    const k = String(r[b.groupCol] || '').trim();
+    if (!k || k.toUpperCase() === 'TOTAL') return;
+    if (!buckets[k]) buckets[k] = [];
+    buckets[k].push(r);
+  });
+  const list = Object.entries(buckets).map(([name, subRows]) => ({
+    name,
+    val: evalBlockFormula(b.valFormula || 'SUM([sales])', b.sheet, subRows)
+  }));
+  list.sort((a, c) => c.val - a.val);
+  return list.slice(0, parseInt(b.topN, 10) || 6);
+}
+
+// ================= 6. Memo 暫存操作 =================
+function togglePinItem(jan, itemName, gpName, subCode) {
+  if (appState.memoItems[jan]) {
+    delete appState.memoItems[jan];
+  } else {
+    appState.memoItems[jan] = {
+      jan, itemName, gpName, subCode,
+      note: '',
+      pinnedAt: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
+    };
+  }
+  persistMemo();
+  updateMemoBadge();
+  renderMainDetail();
+}
+
+function updateMemoNote(jan, val) {
+  if (appState.memoItems[jan]) {
+    appState.memoItems[jan].note = val;
+    persistMemo();
+  }
+}
+
+function clearAllMemo() {
+  if (!confirm('確定清空所有 Memo 暫存商品？')) return;
+  appState.memoItems = {};
+  persistMemo();
+  updateMemoBadge();
+  renderMainDetail();
+}
+
+function copyMemoText() {
+  const list = Object.values(appState.memoItems);
+  if (!list.length) return alert('目前沒有暫存商品');
+  const headerLine = appState.stdEnabled
+    ? `標準店：${appState.stdStore} (基準占比 ${appState.targetSharePct}%)`
+    : '標準店比較：未啟用';
+  const lines = [`📋 門市重點單品追蹤清單 (${rawWorkbook.period})`, headerLine, '---'];
+  list.forEach((m, i) => {
+    const stats = getItemAggregated(m.jan, rawWorkbook.stores);
+    const allSales = stats ? stats.allStoreSales : 0;
+    lines.push(`${i + 1}. ${m.itemName} (${m.jan})`);
+    if (appState.stdEnabled) {
+      const stdSales = stats ? stats.stdSales : 0;
+      const targetSales = allSales * (appState.targetSharePct / 100);
+      const gap = stdSales - targetSales;
+      lines.push(`   全國: ${fmtNum(allSales)}元 | ${appState.stdStore}: ${fmtNum(stdSales)}元 | 目標: ${fmtNum(targetSales)}元 | 差異: ${gap>=0?'+':''}${fmtNum(gap)}元${m.note ? ` | 備註: ${m.note}` : ''}`);
+    } else {
+      lines.push(`   全國売上: ${fmtNum(allSales)}元${m.note ? ` | 備註: ${m.note}` : ''}`);
+    }
+  });
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    alert('✅ 已複製 Memo 追蹤文字，可直接貼上 LINE 傳送！');
+  }).catch(() => alert('複製失敗，請手動選取'));
+}
+
+function updateMemoBadge() {
+  document.getElementById('memoCountBadge').textContent = Object.keys(appState.memoItems).length;
+}
+
+// ================= 7. 頁面切換與篩選列 =================
+function switchTab(tab) {
+  appState.activeTab = tab;
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab_' + tab).classList.add('active');
+  renderAll();
+}
+
+function drillToStoreSubcat(storeCode) {
+  appState.subStoreFilter = storeCode;
+  switchTab('subcat');
+}
+
+function drillToSubcatItems(subCode, gpNo) {
+  appState.itemGpFilter = gpNo || 'ALL';
+  appState.itemSubFilter = subCode || 'ALL';
+  switchTab('items');
+}
+
+function toggleSelectAllStores() {
+  const allSelected = appState.itemCheckedStores.length === rawWorkbook.stores.length && rawWorkbook.stores.length > 0;
+  appState.itemCheckedStores = allSelected ? [] : [...rawWorkbook.stores];
+  renderAll();
+}
+
+function toggleItemStore(st) {
+  const idx = appState.itemCheckedStores.indexOf(st);
+  if (idx >= 0) appState.itemCheckedStores.splice(idx, 1);
+  else appState.itemCheckedStores.push(st);
+  renderAll();
+}
+
+function setQuickKeyword(kw) {
+  appState.itemSearch = (appState.itemSearch === kw) ? '' : kw;
+  appState.itemLimit = 60;
+  renderAll();
+}
+
+function getDynamicQuickKeywords() {
+  const freq = {};
+  const stopWords = new Set(['日本', '限定', '風味', '口味', '包裝', '系列', '綜合', '特選']);
+  rawWorkbook.itemRows.forEach(r => {
+    if (r.sales <= 0) return;
+    const matches = r.itemName.match(/[\u4e00-\u9fa5]{2,4}/g) || [];
+    matches.forEach(w => {
+      if (!stopWords.has(w)) freq[w] = (freq[w] || 0) + 1;
+    });
+  });
+  return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]);
+}
+
+function renderFilterBar() {
+  const container = document.getElementById('dynamicFilterBar');
+  const tab = appState.activeTab;
+
+  if (tab === 'stores' || tab === 'memo') {
+    container.innerHTML = '';
+    return;
+  }
+
+  if (tab === 'subcat') {
+    const storeButtons = ['ALL', ...rawWorkbook.stores].map(st => {
+      const active = appState.subStoreFilter === st ? 'active' : '';
+      const isStd = appState.stdEnabled && st === appState.stdStore;
+      const label = st === 'ALL' ? '🌐 全國合計' : (isStd ? `⭐ ${st}` : `🏪 ${st}`);
+      return `<button class="toggle-pill ${active} ${isStd ? 'std-pill' : ''}" onclick="appState.subStoreFilter='${st}';renderAll();">${label}</button>`;
+    }).join('');
+
+    const gpOptions = Object.entries(rawWorkbook.gpNameMap).sort().map(([code, name]) =>
+      `<option value="${code}" ${appState.subGpFilter === code ? 'selected' : ''}>${code} ${name}</option>`
+    ).join('');
+
+    const stdSortOpts = appState.stdEnabled ? `
+      <option value="gap_asc" ${appState.subSortBy === 'gap_asc' ? 'selected' : ''}>排序：${appState.stdStore}缺口 最多優先</option>
+      <option value="gap_desc" ${appState.subSortBy === 'gap_desc' ? 'selected' : ''}>排序：${appState.stdStore}超標 最多優先</option>
+    ` : '';
+
+    container.innerHTML = `
+      <div class="filter-bar">
+        <div class="pill-group">
+          <span class="filter-label">檢視店別：</span>
+          ${storeButtons}
+        </div>
+        <div class="search-row">
+          <select class="input-dark" onchange="appState.subGpFilter=this.value;renderAll();">
+            <option value="ALL">全部大分類 (GP)</option>
+            ${gpOptions}
+          </select>
+          <select class="input-dark" onchange="appState.subSortBy=this.value;renderAll();">
+            <option value="sales_desc" ${appState.subSortBy === 'sales_desc' ? 'selected' : ''}>排序：売上額 高→低</option>
+            ${stdSortOpts}
+            <option value="gp_desc" ${appState.subSortBy === 'gp_desc' ? 'selected' : ''}>排序：粗利額 高→低</option>
+          </select>
+        </div>
+        <input class="input-dark" placeholder="🔍 搜尋小分類代號或名稱..." value="${appState.subSearch}" oninput="appState.subSearch=this.value;renderBlocks();renderMainDetail();">
+      </div>
+    `;
+    return;
+  }
+
+  if (tab === 'items') {
+    const checkedSet = new Set(appState.itemCheckedStores);
+    const allSelected = appState.itemCheckedStores.length === rawWorkbook.stores.length && rawWorkbook.stores.length > 0;
+    const storeChecks = rawWorkbook.stores.map(st => {
+      const isChecked = checkedSet.has(st);
+      const isStd = appState.stdEnabled && st === appState.stdStore;
+      return `<button class="toggle-pill ${isChecked ? 'active' : ''} ${isStd ? 'std-pill' : ''}" onclick="toggleItemStore('${st}')">
+        ${isChecked ? '☑️' : '⬜'} ${st}${isStd ? '⭐' : ''}
+      </button>`;
+    }).join('');
+
+    const gpOptions = Object.entries(rawWorkbook.gpNameMap).sort().map(([code, name]) =>
+      `<option value="${code}" ${appState.itemGpFilter === code ? 'selected' : ''}>${code} ${name}</option>`
+    ).join('');
+
+    const stdItemSortOpts = appState.stdEnabled ? `
+      <option value="std_sales_desc" ${appState.itemSortBy === 'std_sales_desc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})売上 高→低</option>
+      <option value="std_gap_asc" ${appState.itemSortBy === 'std_gap_asc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})缺口 最多優先</option>
+      <option value="std_gap_desc" ${appState.itemSortBy === 'std_gap_desc' ? 'selected' : ''}>排序：標準店(${appState.stdStore})超標 最多優先</option>
+      <option value="std_zero_sold" ${appState.itemSortBy === 'std_zero_sold' ? 'selected' : ''}>篩排序：他店有賣但標準店(${appState.stdStore})未售</option>
+    ` : '';
+
+    const quickKws = getDynamicQuickKeywords();
+    const kwChipsHtml = quickKws.length ? `
+      <div class="kw-chips">
+        <span class="filter-label">熱銷詞快篩：</span>
+        ${quickKws.map(k => `<span class="kw-chip ${appState.itemSearch === k ? 'active' : ''}" onclick="setQuickKeyword('${k}')">${k}</span>`).join('')}
+      </div>
+    ` : '';
+
+    container.innerHTML = `
+      <div class="filter-bar">
+        <div class="pill-group">
+          <span class="filter-label">分店：</span>
+          <button class="toggle-pill select-all-btn" onclick="toggleSelectAllStores()">
+            ${allSelected ? '🚫 全不選' : '✅ 全選'}
+          </button>
+          ${storeChecks}
+        </div>
+        <div class="pill-group">
+          <button class="toggle-pill ${appState.itemOnlySold ? 'active' : ''}" onclick="appState.itemOnlySold=!appState.itemOnlySold;renderMainDetail();">
+            ${appState.itemOnlySold ? '☑️' : '⬜'} 僅看有銷售實績
+          </button>
+          ${appState.itemSubFilter !== 'ALL' ? `<button class="toggle-pill active" onclick="appState.itemSubFilter='ALL';renderAll();">小分類：${appState.itemSubFilter} ✕</button>` : ''}
+        </div>
+        <div class="search-row">
+          <select class="input-dark" onchange="appState.itemGpFilter=this.value;appState.itemSubFilter='ALL';renderAll();">
+            <option value="ALL">全部大分類 (GP)</option>
+            ${gpOptions}
+          </select>
+          <select class="input-dark" onchange="appState.itemSortBy=this.value;renderMainDetail();">
+            <option value="sales_desc" ${appState.itemSortBy === 'sales_desc' ? 'selected' : ''}>排序：合計売上 高→低</option>
+            <option value="qty_desc" ${appState.itemSortBy === 'qty_desc' ? 'selected' : ''}>排序：合計銷量 高→低</option>
+            <option value="gp_desc" ${appState.itemSortBy === 'gp_desc' ? 'selected' : ''}>排序：合計粗利 高→低</option>
+            <option value="margin_desc" ${appState.itemSortBy === 'margin_desc' ? 'selected' : ''}>排序：毛利率 % 高→低</option>
+            ${stdItemSortOpts}
+          </select>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input class="input-dark" id="itemSearchInput" placeholder="🔍 輸入品名關鍵字或 JAN (支援多關鍵字空格分隔)..." value="${appState.itemSearch}" oninput="appState.itemSearch=this.value;appState.itemLimit=60;renderBlocks();renderMainDetail();">
+          ${appState.itemSearch ? `<button class="btn btn-gear btn-sm" onclick="appState.itemSearch='';renderAll();">清除</button>` : ''}
+        </div>
+        ${kwChipsHtml}
+      </div>
+    `;
+  }
+}
+
+// ================= 8. 積木渲染 =================
+function renderBlocks() {
+  const grid = document.getElementById('canvasGrid');
+  const addBar = document.getElementById('addBar');
+
+  if (appState.activeTab === 'memo') {
+    grid.style.display = 'none';
+    addBar.style.display = 'none';
+    return;
+  } else {
+    grid.style.display = 'grid';
+    addBar.style.display = '';
+  }
+
+  const blocks = appState.tabBlocks[appState.activeTab] || [];
+  grid.style.gridTemplateColumns = `repeat(${appState.gridCols || 2}, minmax(0, 1fr))`;
+
+  grid.innerHTML = blocks.map((b, idx) => {
+    const toolsHtml = `
+      <div class="block-tools-row">
+        <button class="icon-btn" title="複製" onclick="copyBlock(${idx}, this)">📋</button>
+        <button class="icon-btn" title="上移" onclick="moveBlock(${idx}, -1)">↑</button>
+        <button class="icon-btn" title="下移" onclick="moveBlock(${idx}, 1)">↓</button>
+        <button class="icon-btn" title="小齒輪" onclick="openBlockGear(${idx})">⚙️</button>
+        <button class="icon-btn" title="刪除" onclick="deleteBlock(${idx})">✕</button>
+      </div>
+    `;
+    const spanCls = 'span-' + (b.span || 1);
+    const hCls = 'h-' + (b.height || 'normal');
+
+    if (b.visualType === 'kpi') {
+      const val = evalBlockFormula(b.formula, b.sheet);
+      const isPct = (b.unit || '').includes('%');
+      const colCls = b.colorMode === 'pos_green_neg_red' ? (val >= 0 ? 'c-green' : 'c-red') :
+                     (b.colorMode === 'amber' ? 'c-amber' : (b.colorMode === 'accent' ? 'c-accent' : 'c-text'));
+      const alertCls = (b.alertRule === 'lt_0' && val < 0) || (b.alertRule === 'lt_100' && val < 100) ? 'alert-border' : '';
+      return `
+        <div class="block ${spanCls} ${hCls} ${alertCls}">
+          <div class="block-head">${toolsHtml}<div class="block-title">${b.title}</div></div>
+          <div>
+            <div class="kpi-val ${colCls}">${fmtNum(val, isPct ? 1 : 0)}<span class="kpi-unit">${b.unit || ''}</span></div>
+            <div class="kpi-sub">${b.subText || ''}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (b.visualType === 'gauge') {
+      const val = evalBlockFormula(b.formula, b.sheet);
+      const arcLen = 188.5;
+      const fillLen = (Math.max(0, Math.min(100, val)) / 100) * arcLen;
+      const strokeCol = val >= 100 ? '#10b981' : (val >= 80 ? '#f59e0b' : '#f43f5e');
+      return `
+        <div class="block ${spanCls} ${hCls}">
+          <div class="block-head">${toolsHtml}<div class="block-title">${b.title}</div></div>
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 150 80">
+              <path d="M 15 72 A 60 60 0 0 1 135 72" fill="none" stroke="#1e293b" stroke-width="12" stroke-linecap="round"/>
+              <path d="M 15 72 A 60 60 0 0 1 135 72" fill="none" stroke="${strokeCol}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${fillLen} ${arcLen}"/>
+              <text x="75" y="63" text-anchor="middle" fill="#f8fafc" font-size="19" font-weight="800">${val.toFixed(1)}%</text>
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
+    if (b.visualType === 'donut' || b.visualType === 'pie') {
+      const series = computeSeries(b).filter(d => d.val > 0);
+      const total = series.reduce((a, c) => a + c.val, 0);
+      const isDonut = b.visualType === 'donut';
+      const r = isDonut ? 38 : 24, sw = isDonut ? 13 : 48, circ = 2 * Math.PI * r;
+      let offset = 0;
+      const slices = series.map((d, i) => {
+        const dash = total > 0 ? (d.val / total) * circ : 0;
+        const el = `<circle cx="53" cy="53" r="${r}" fill="transparent" stroke="${PALETTE[i % PALETTE.length]}" stroke-width="${sw}" stroke-dasharray="${dash} ${circ - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 53 53)"/>`;
+        offset += dash;
+        return el;
+      }).join('');
+      const legend = series.map((d, i) => {
+        const pct = total > 0 ? ((d.val / total) * 100).toFixed(1) : '0.0';
+        return `<div class="legend-item">
+          <span class="legend-name"><span class="legend-dot" style="background:${PALETTE[i % PALETTE.length]}"></span>${d.name}</span>
+          <span class="legend-pct">${pct}%</span>
+        </div>`;
+      }).join('');
+      return `
+        <div class="block ${spanCls} ${hCls}">
+          <div class="block-head">${toolsHtml}<div class="block-title">${b.title}</div></div>
+          <div class="pie-wrap">
+            <svg class="pie-svg" viewBox="0 0 106 106">
+              <circle cx="53" cy="53" r="${r}" fill="transparent" stroke="#1e293b" stroke-width="${sw}"/>
+              ${slices}
+              ${isDonut ? `<text x="53" y="57" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="bold">${fmtNum(total)}</text>` : ''}
+            </svg>
+            <div class="pie-legend">${legend || '<span class="kpi-sub">無數值</span>'}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (b.visualType === 'hbar') {
+      const series = computeSeries(b);
+      const maxV = Math.max(1, ...series.map(d => Math.abs(d.val)));
+      const listHtml = series.map((d, i) => `
+        <div>
+          <div class="hbar-meta"><span class="hbar-name">${d.name}</span><span class="hbar-num">${fmtNum(d.val)}</span></div>
+          <div class="hbar-track"><div class="hbar-fill" style="width:${(Math.abs(d.val)/maxV)*100}%; background:${PALETTE[i % PALETTE.length]};"></div></div>
+        </div>
+      `).join('');
+      return `
+        <div class="block ${spanCls} ${hCls}">
+          <div class="block-head">${toolsHtml}<div class="block-title">${b.title}</div></div>
+          <div class="hbar-list">${listHtml}</div>
+        </div>
+      `;
+    }
+
+    if (b.visualType === 'vbar') {
+      const series = computeSeries(b);
+      const maxV = Math.max(1, ...series.map(d => Math.abs(d.val)));
+      const colsHtml = series.map((d, i) => `
+        <div class="vbar-col">
+          <div class="vbar-val">${fmtNum(d.val)}</div>
+          <div class="vbar-stick" style="height:${Math.max(6, (Math.abs(d.val)/maxV)*82)}%; background:${PALETTE[i % PALETTE.length]};"></div>
+          <div class="vbar-lbl">${d.name}</div>
+        </div>
+      `).join('');
+      return `
+        <div class="block ${spanCls} ${hCls}">
+          <div class="block-head">${toolsHtml}<div class="block-title">${b.title}</div></div>
+          <div class="vbar-wrap">${colsHtml}</div>
+        </div>
+      `;
+    }
+    return '';
+  }).join('');
+}
+
+function getItemAggregated(jan, targetStores) {
+  const checkedSet = new Set(targetStores);
+  let found = false;
+  const agg = {
+    jan, itemName: '', gpName: '', subCode: '',
+    totalSales: 0, totalQty: 0, totalGp: 0, allStoreSales: 0, stdSales: 0,
+    byStore: {}
+  };
+  rawWorkbook.itemRows.forEach(r => {
+    if (r.jan !== jan) return;
+    found = true;
+    agg.itemName = r.itemName;
+    agg.gpName = r.gpName;
+    agg.subCode = r.subCode;
+    agg.allStoreSales += r.sales;
+    if (r.store === appState.stdStore) agg.stdSales += r.sales;
+    if (checkedSet.has(r.store)) {
+      agg.totalSales += r.sales;
+      agg.totalQty += r.qty;
+      agg.totalGp += r.gpAmt;
+      if (!agg.byStore[r.store]) agg.byStore[r.store] = { sales: 0, qty: 0, gpAmt: 0 };
+      agg.byStore[r.store].sales += r.sales;
+      agg.byStore[r.store].qty += r.qty;
+      agg.byStore[r.store].gpAmt += r.gpAmt;
+    }
+  });
+  return found ? agg : null;
+}
+
+function renderItemCardHtml(it, displayStores, isMemoMode = false) {
+  const gpRate = it.totalSales > 0 ? (it.totalGp / it.totalSales) * 100 : 0;
+  const isPinned = !!appState.memoItems[it.jan];
+  const safeName = it.itemName.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+  let stdBoxHtml = '';
+  if (appState.stdEnabled && appState.stdStore) {
+    const actualSharePct = it.allStoreSales > 0 ? (it.stdSales / it.allStoreSales) * 100 : 0;
+    const targetSales = it.allStoreSales * (appState.targetSharePct / 100);
+    const stdGap = it.stdSales - targetSales;
+    stdBoxHtml = `
+      <div class="std-compare-box">
+        <div>
+          <div class="std-cmp-lbl">⭐ ${appState.stdStore}實績</div>
+          <div class="std-cmp-val">${fmtNum(it.stdSales)}</div>
+        </div>
+        <div>
+          <div class="std-cmp-lbl">實際占比</div>
+          <div class="std-cmp-val">${actualSharePct.toFixed(1)}%</div>
+        </div>
+        <div>
+          <div class="std-cmp-lbl">基準(${appState.targetSharePct}%)</div>
+          <div class="std-cmp-val">${fmtNum(targetSales)}</div>
+        </div>
+        <div>
+          <div class="std-cmp-lbl">標準店差異</div>
+          <div class="std-cmp-val ${stdGap >= 0 ? 'c-green' : 'c-red'}">${stdGap >= 0 ? '+' : ''}${fmtNum(stdGap)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  const storeCells = displayStores.map(st => {
+    const d = it.byStore[st] || { sales: 0, qty: 0, gpAmt: 0 };
+    const isStd = appState.stdEnabled && st === appState.stdStore;
+    const zeroCls = d.sales === 0 ? 'zero-sale' : '';
+    return `
+      <div class="ic-store-cell ${isStd ? 'is-std' : ''} ${zeroCls}">
+        <div class="ic-sc-no">${st}${isStd ? '⭐' : ''}</div>
+        <div class="ic-sc-amt ${d.sales > 0 ? 'c-green' : ''}">${fmtNum(d.sales)}</div>
+        <div class="ic-sc-qty">${fmtNum(d.qty)}件</div>
+      </div>
+    `;
+  }).join('');
+
+  const memoNoteBox = isMemoMode ? `
+    <input class="memo-note-input" placeholder="✏️ 點此輸入追蹤備註 (例如：補貨、陳列調整、缺貨原因)..."
+      value="${(appState.memoItems[it.jan]?.note || '').replace(/"/g, '&quot;')}"
+      oninput="updateMemoNote('${it.jan}', this.value)">
+  ` : '';
+
+  return `
+    <div class="item-card ${isPinned ? 'is-pinned' : ''}">
+      <div class="ic-head">
+        <div>
+          <div class="ic-jan">${it.jan} · ${it.gpName} (${it.subCode})</div>
+          <div class="ic-name">${it.itemName}</div>
+        </div>
+        <div class="ic-right">
+          <button class="pin-btn ${isPinned ? 'pinned' : ''}" onclick="togglePinItem('${it.jan}', '${safeName}', '${it.gpName}', '${it.subCode}')">
+            ${isPinned ? '📌 已暫存' : '＋ 暫存'}
+          </button>
+          <div class="ic-total-amt">${fmtNum(it.totalSales)} 元</div>
+          <div class="ic-total-sub">${fmtNum(it.totalQty)}件 · 毛利${gpRate.toFixed(1)}%</div>
+        </div>
+      </div>
+      ${stdBoxHtml}
+      <div class="ic-store-strip">${storeCells}</div>
+      ${memoNoteBox}
+    </div>
+  `;
+}
+
+// ================= 9. 渲染三層明細與 Memo 頁面 =================
+function renderMainDetail() {
+  const container = document.getElementById('mainDetailSection');
+  const tab = appState.activeTab;
+
+  if (tab === 'stores') {
+    const totalAllSales = rawWorkbook.deptRows.reduce((a, r) => a + r.sales, 0);
+    const storeMap = {};
+    rawWorkbook.stores.forEach(st => {
+      storeMap[st] = { store: st, sales: 0, gpAmt: 0, qty: 0, cust: 0 };
+    });
+    rawWorkbook.deptRows.forEach(r => {
+      if (!storeMap[r.store]) return;
+      storeMap[r.store].sales += r.sales;
+      storeMap[r.store].gpAmt += r.gpAmt;
+      storeMap[r.store].qty += r.qty;
+      storeMap[r.store].cust += r.cust;
+    });
+
+    const cards = Object.values(storeMap).map(s => {
+      const isStd = appState.stdEnabled && s.store === appState.stdStore;
+      const sharePct = totalAllSales > 0 ? (s.sales / totalAllSales) * 100 : 0;
+      const gpRate = s.sales > 0 ? (s.gpAmt / s.sales) * 100 : 0;
+      const targetAmt = totalAllSales * (appState.targetSharePct / 100);
+      const diffAmt = s.sales - targetAmt;
+
+      return `
+        <div class="store-card ${isStd ? 'is-std' : ''}" onclick="drillToStoreSubcat('${s.store}')">
+          <div class="sc-top">
+            <span class="sc-code">${s.store}</span>
+            ${isStd
+              ? `<span class="sc-badge std">⭐ 標準店 (${sharePct.toFixed(1)}%)</span>`
+              : `<button class="set-std-mini" onclick="setAsStdStore(event, '${s.store}')">設為標準店</button>`
+            }
+          </div>
+          <div class="sc-sales c-accent">${fmtNum(s.sales)} <span style="font-size:11px;color:var(--muted);">元 (${sharePct.toFixed(1)}%)</span></div>
+          <div class="sc-metrics">
+            <div><div class="sc-m-lbl">粗利額</div><div class="sc-m-val">${fmtNum(s.gpAmt)}</div></div>
+            <div><div class="sc-m-lbl">粗利率</div><div class="sc-m-val c-green">${gpRate.toFixed(1)}%</div></div>
+            <div>
+              <div class="sc-m-lbl">${isStd && appState.targetMode !== 'actual' ? '目標差異' : '銷量'}</div>
+              <div class="sc-m-val ${isStd && appState.targetMode !== 'actual' ? (diffAmt>=0?'c-green':'c-red') : ''}">${isStd && appState.targetMode !== 'actual' ? (diffAmt>=0?'+':'')+fmtNum(diffAmt) : fmtNum(s.qty)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="section-title">
+        <span>🏪 各分店業績總覽 (點擊卡片進入小分類)</span>
+        <span style="font-size:11px;color:var(--muted);">共 ${rawWorkbook.stores.length} 店</span>
+      </div>
+      <div class="store-grid">${cards}</div>
+    `;
+    return;
+  }
+
+  if (tab === 'subcat') {
+    const kw = (appState.subSearch || '').trim().toLowerCase();
+    const map = {};
+    rawWorkbook.subLeafRows.forEach(r => {
+      if (appState.subGpFilter !== 'ALL' && r.gpNo !== appState.subGpFilter) return;
+      if (kw && !r.subCode.includes(kw) && !r.subName.toLowerCase().includes(kw)) return;
+      if (!map[r.subCode]) {
+        map[r.subCode] = {
+          subCode: r.subCode, subName: r.subName, gpNo: r.gpNo, gpName: r.gpName,
+          viewSales: 0, viewGp: 0, viewQty: 0, allSales: 0, stdSales: 0
+        };
+      }
+      map[r.subCode].allSales += r.sales;
+      if (r.store === appState.stdStore) map[r.subCode].stdSales += r.sales;
+      if (appState.subStoreFilter === 'ALL' || r.store === appState.subStoreFilter) {
+        map[r.subCode].viewSales += r.sales;
+        map[r.subCode].viewGp += r.gpAmt;
+        map[r.subCode].viewQty += r.qty;
+      }
+    });
+
+    let list = Object.values(map).map(item => {
+      item.targetSales = item.allSales * (appState.targetSharePct / 100);
+      item.gap = item.stdSales - item.targetSales;
+      item.actualSharePct = item.allSales > 0 ? (item.stdSales / item.allSales) * 100 : 0;
+      item.gpRate = item.viewSales > 0 ? (item.viewGp / item.viewSales) * 100 : 0;
+      return item;
+    });
+
+    if (appState.subSortBy === 'sales_desc') list.sort((a, b) => b.viewSales - a.viewSales);
+    if (appState.subSortBy === 'gap_asc') list.sort((a, b) => a.gap - b.gap);
+    if (appState.subSortBy === 'gap_desc') list.sort((a, b) => b.gap - a.gap);
+    if (appState.subSortBy === 'gp_desc') list.sort((a, b) => b.viewGp - a.viewGp);
+
+    const shown = list.slice(0, 80);
+    const scopeLabel = appState.subStoreFilter === 'ALL' ? '全國合計' : `分店 ${appState.subStoreFilter}`;
+
+    container.innerHTML = `
+      <div class="section-title">
+        <span>📂 小分類明細 (${scopeLabel} · 點擊進單品)</span>
+        <span style="font-size:11px;color:var(--muted);">顯示前 ${shown.length} / ${list.length} 類</span>
+      </div>
+      <div class="sub-list">
+        ${shown.map(it => {
+          const borderCls = appState.stdEnabled ? (it.gap < 0 ? 'gap-neg' : 'gap-pos') : '';
+          const stdStrip = appState.stdEnabled ? `
+            <div class="std-compare-box">
+              <div>
+                <div class="std-cmp-lbl">⭐ ${appState.stdStore}實績</div>
+                <div class="std-cmp-val">${fmtNum(it.stdSales)}</div>
+              </div>
+              <div>
+                <div class="std-cmp-lbl">實際占比</div>
+                <div class="std-cmp-val">${it.actualSharePct.toFixed(1)}%</div>
+              </div>
+              <div>
+                <div class="std-cmp-lbl">基準(${appState.targetSharePct}%)</div>
+                <div class="std-cmp-val">${fmtNum(it.targetSales)}</div>
+              </div>
+              <div>
+                <div class="std-cmp-lbl">標準店差異</div>
+                <div class="std-cmp-val ${it.gap >= 0 ? 'c-green' : 'c-red'}">${it.gap >= 0 ? '+' : ''}${fmtNum(it.gap)}</div>
+              </div>
+            </div>
+          ` : '';
+
+          return `
+            <div class="sub-card ${borderCls}" onclick="drillToSubcatItems('${it.subCode}', '${it.gpNo}')">
+              <div class="sub-top">
+                <div>
+                  <div class="sub-code">${it.subCode} · ${it.gpName}</div>
+                  <div class="sub-name">${it.subName}</div>
+                </div>
+                <div class="sub-amt c-accent">${fmtNum(it.viewSales)} <span style="font-size:10px;color:var(--muted);">元</span></div>
+              </div>
+              <div class="sub-grid-4">
+                <div><div class="sc-m-lbl">檢視銷量</div><div class="sc-m-val">${fmtNum(it.viewQty)}</div></div>
+                <div><div class="sc-m-lbl">檢視粗利</div><div class="sc-m-val">${fmtNum(it.viewGp)}</div></div>
+                <div><div class="sc-m-lbl">毛利率</div><div class="sc-m-val">${it.gpRate.toFixed(1)}%</div></div>
+                <div><div class="sc-m-lbl">全國總額</div><div class="sc-m-val">${fmtNum(it.allSales)}</div></div>
+              </div>
+              ${stdStrip}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  if (tab === 'items') {
+    const checkedStores = appState.itemCheckedStores;
+    if (checkedStores.length === 0) {
+      container.innerHTML = `
+        <div class="section-title"><span>📦 單品各店表現小卡 (已勾選 0 店)</span></div>
+        <div class="empty-box">目前未勾選任何分店，請在上方點選「✅ 全選」或勾選欲檢視的分店代號。</div>
+      `;
+      return;
+    }
+
+    const checkedSet = new Set(checkedStores);
+    const keywords = (appState.itemSearch || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+    const itemMap = {};
+    rawWorkbook.itemRows.forEach(r => {
+      if (appState.itemGpFilter !== 'ALL' && r.gpNo !== appState.itemGpFilter) return;
+      if (appState.itemSubFilter !== 'ALL' && r.subCode !== appState.itemSubFilter) return;
+      if (keywords.length > 0) {
+        const hay = (r.jan + ' ' + r.itemName + ' ' + r.subCode).toLowerCase();
+        if (!keywords.every(k => hay.includes(k))) return;
+      }
+
+      if (!itemMap[r.jan]) {
+        itemMap[r.jan] = {
+          jan: r.jan, itemName: r.itemName, gpName: r.gpName, subCode: r.subCode,
+          totalSales: 0, totalQty: 0, totalGp: 0, allStoreSales: 0, stdSales: 0,
+          byStore: {}
+        };
+      }
+      const it = itemMap[r.jan];
+      it.allStoreSales += r.sales;
+      if (r.store === appState.stdStore) it.stdSales += r.sales;
+
+      if (checkedSet.has(r.store)) {
+        it.totalSales += r.sales;
+        it.totalQty += r.qty;
+        it.totalGp += r.gpAmt;
+        if (!it.byStore[r.store]) it.byStore[r.store] = { sales: 0, qty: 0, gpAmt: 0 };
+        it.byStore[r.store].sales += r.sales;
+        it.byStore[r.store].qty += r.qty;
+        it.byStore[r.store].gpAmt += r.gpAmt;
+      }
+    });
+
+    let items = Object.values(itemMap).map(it => {
+      it.gpRate = it.totalSales > 0 ? (it.totalGp / it.totalSales) * 100 : 0;
+      it.stdGap = it.stdSales - (it.allStoreSales * (appState.targetSharePct / 100));
+      return it;
+    });
+
+    if (appState.itemOnlySold) items = items.filter(it => it.totalSales > 0 || it.totalQty > 0);
+
+    if (appState.itemSortBy === 'sales_desc') items.sort((a, b) => b.totalSales - a.totalSales);
+    if (appState.itemSortBy === 'qty_desc') items.sort((a, b) => b.totalQty - a.totalQty);
+    if (appState.itemSortBy === 'gp_desc') items.sort((a, b) => b.totalGp - a.totalGp);
+    if (appState.itemSortBy === 'margin_desc') items.sort((a, b) => b.gpRate - a.gpRate);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_sales_desc') items.sort((a, b) => b.stdSales - a.stdSales);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_gap_asc') items.sort((a, b) => a.stdGap - b.stdGap);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_gap_desc') items.sort((a, b) => b.stdGap - a.stdGap);
+    if (appState.stdEnabled && appState.itemSortBy === 'std_zero_sold') {
+      items = items.filter(it => it.stdSales === 0 && it.allStoreSales > 0);
+      items.sort((a, b) => b.allStoreSales - a.allStoreSales);
+    }
+
+    const shown = items.slice(0, appState.itemLimit);
+
+    container.innerHTML = `
+      <div class="section-title">
+        <span>📦 單品表現小卡 (已勾選 ${checkedStores.length} 店)</span>
+        <span style="font-size:11px;color:var(--muted);">顯示 ${shown.length} / ${items.length} 品項</span>
+      </div>
+      ${shown.length === 0 ? `<div class="empty-box">找不到符合條件的單品，請嘗試清除關鍵字或切換篩選條件。</div>` : `
+        <div class="item-grid">
+          ${shown.map(it => renderItemCardHtml(it, checkedStores, false)).join('')}
+        </div>
+      `}
+      ${items.length > shown.length ? `<button class="btn btn-gear" style="width:100%;margin-top:10px;" onclick="appState.itemLimit+=60;renderMainDetail();">載入更多單品 (還有 ${items.length - shown.length} 筆)</button>` : ''}
+    `;
+    return;
+  }
+
+  if (tab === 'memo') {
+    const memoList = Object.values(appState.memoItems);
+    const enriched = memoList.map(m => {
+      const live = getItemAggregated(m.jan, rawWorkbook.stores);
+      if (live) return live;
+      return {
+        jan: m.jan, itemName: m.itemName, gpName: m.gpName, subCode: m.subCode,
+        totalSales: 0, totalQty: 0, totalGp: 0, allStoreSales: 0, stdSales: 0, byStore: {}
+      };
+    });
+
+    const sumAllSales = enriched.reduce((a, x) => a + x.allStoreSales, 0);
+    const sumStdSales = enriched.reduce((a, x) => a + x.stdSales, 0);
+
+    container.innerHTML = `
+      <div class="section-title">
+        <span>📌 單品暫存追蹤 Memo (${memoList.length} 品項)</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-export btn-sm" onclick="copyMemoText()">📋 複製清單傳 LINE</button>
+          ${memoList.length ? `<button class="btn btn-danger btn-sm" onclick="clearAllMemo()">🗑️ 清空</button>` : ''}
+        </div>
+      </div>
+
+      <div class="memo-summary">
+        <div><div class="sc-m-lbl">暫存品項數</div><div class="sc-m-val c-amber" style="font-size:16px;">${memoList.length} 支</div></div>
+        <div><div class="sc-m-lbl">全國合計売上</div><div class="sc-m-val c-accent" style="font-size:16px;">${fmtNum(sumAllSales)}</div></div>
+        <div><div class="sc-m-lbl">${appState.stdEnabled ? `${appState.stdStore} 合計` : '標準店比較'}</div><div class="sc-m-val c-green" style="font-size:16px;">${appState.stdEnabled ? fmtNum(sumStdSales) : '未啟用'}</div></div>
+      </div>
+
+      ${enriched.length === 0 ? `
+        <div class="empty-box">
+          尚無暫存單品。<br>
+          請切換到「<strong>📦 單品小卡</strong>」，在想追蹤的商品右上角點擊 <strong>「＋ 暫存」</strong>，就會自動集中到這裡方便寫備註與一鍵複製回報！
+        </div>
+      ` : `
+        <div class="item-grid">
+          ${enriched.map(it => renderItemCardHtml(it, rawWorkbook.stores, true)).join('')}
+        </div>
+      `}
+    `;
+  }
+}
+
+function renderAll() {
+  document.getElementById('dashboardTitle').textContent = '🧱 ' + appState.title;
+
+  if (!hasData) {
+    document.getElementById('periodBadge').textContent = '等待匯入';
+    document.getElementById('metaStatus').innerHTML = '<span>請先匯入 Excel 報表檔案以啟動戰情看板</span>';
+    document.getElementById('emptyHeroBox').style.display = 'block';
+    document.getElementById('workspaceContainer').style.display = 'none';
+    document.getElementById('stdControlBar').style.display = 'none';
+    document.getElementById('editToggleBtn').style.display = 'none';
+    document.getElementById('exportBtn').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('emptyHeroBox').style.display = 'none';
+  document.getElementById('workspaceContainer').style.display = 'block';
+  document.getElementById('stdControlBar').style.display = 'flex';
+  document.getElementById('editToggleBtn').style.display = 'inline-flex';
+  document.getElementById('exportBtn').style.display = 'inline-flex';
+
+  // 更新頂部常駐標準店積木：勾選狀態 + 下拉選單 + 基準模式
+  const stdBar = document.getElementById('stdControlBar');
+  const toggleBtn = document.getElementById('stdEnableToggle');
+  const inputsGroup = document.getElementById('stdInputsGroup');
+
+  stdBar.classList.toggle('disabled-bar', !appState.stdEnabled);
+  toggleBtn.innerHTML = appState.stdEnabled ? '☑️ 啟用標準店' : '⬜ 不設標準店';
+  inputsGroup.style.display = appState.stdEnabled ? 'inline-flex' : 'none';
+
+  const stdSelect = document.getElementById('quickStdStore');
+  stdSelect.innerHTML = rawWorkbook.stores.map(st => {
+    const sh = computeStoreActualShare(st).toFixed(1);
+    return `<option value="${st}" ${st === appState.stdStore ? 'selected' : ''}>${st} (${sh}%)</option>`;
+  }).join('');
+
+  document.getElementById('quickTargetMode').value = appState.targetMode;
+  const pctInput = document.getElementById('quickTargetPct');
+  pctInput.value = appState.targetSharePct;
+  pctInput.disabled = (appState.targetMode !== 'custom');
+
+  document.getElementById('periodBadge').textContent = rawWorkbook.period;
+  document.getElementById('metaStatus').innerHTML = `<span>📄 ${rawWorkbook.fileName}</span>`;
+
+  const hasClip = !!clipboardBlock;
+  document.getElementById('topPasteBtn').style.display = (hasClip && isEditMode) ? 'inline-flex' : 'none';
+  document.getElementById('bottomPasteBtn').style.display = (hasClip && isEditMode) ? 'inline-flex' : 'none';
+
+  updateMemoBadge();
+  renderFilterBar();
+  renderBlocks();
+  renderMainDetail();
+}
+
+// ================= 10. 積木操作與雙層齒輪 =================
+function copyBlock(idx, btnEl) {
+  clipboardBlock = JSON.parse(JSON.stringify(appState.tabBlocks[appState.activeTab][idx]));
+  if (btnEl) { btnEl.classList.add('copied'); setTimeout(() => btnEl.classList.remove('copied'), 400); }
+  renderAll();
+}
+function pasteBlock() {
+  if (!clipboardBlock) return;
+  const clone = JSON.parse(JSON.stringify(clipboardBlock));
+  clone.id = 'b_' + Date.now();
+  clone.title += ' (複製)';
+  appState.tabBlocks[appState.activeTab].push(clone);
+  renderAll();
+}
+function moveBlock(idx, dir) {
+  const arr = appState.tabBlocks[appState.activeTab];
+  const t = idx + dir;
+  if (t < 0 || t >= arr.length) return;
+  [arr[idx], arr[t]] = [arr[t], arr[idx]];
+  renderAll();
+}
+function deleteBlock(idx) {
+  if (!confirm('確定刪除此積木？')) return;
+  appState.tabBlocks[appState.activeTab].splice(idx, 1);
+  renderAll();
+}
+function addNewBlock(visualType) {
+  const sheetDefault = appState.activeTab === 'stores' ? 'dept' : (appState.activeTab === 'subcat' ? 'sub' : 'item');
+  const groupDefault = appState.activeTab === 'stores' ? 'store' : (appState.activeTab === 'subcat' ? 'subName' : 'itemName');
+  const isChart = ['donut', 'pie', 'hbar', 'vbar'].includes(visualType);
+  appState.tabBlocks[appState.activeTab].push({
+    id: 'b_' + Date.now(),
+    visualType,
+    span: isChart ? 2 : 1,
+    height: visualType === 'hbar' ? 'tall' : 'normal',
+    title: '自訂指標卡',
+    sheet: sheetDefault,
+    formula: 'SUM([sales])',
+    valFormula: 'SUM([sales])',
+    groupCol: groupDefault,
+    topN: 6, unit: '元', colorMode: 'accent', alertRule: 'none', subText: ''
+  });
+  renderAll();
+  openBlockGear(appState.tabBlocks[appState.activeTab].length - 1);
+}
+
+let editingIdx = -1;
+let activeInputId = 'bg_formula';
+function insertToken(tok) {
+  const el = document.getElementById(activeInputId);
+  if (!el) return;
+  const s = el.selectionStart || el.value.length;
+  el.value = el.value.slice(0, s) + tok + el.value.slice(s);
+  el.focus();
+}
+
+function openBlockGear(idx) {
+  editingIdx = idx;
+  const b = appState.tabBlocks[appState.activeTab][idx];
+  const isSingle = ['kpi', 'gauge'].includes(b.visualType);
+  activeInputId = isSingle ? 'bg_formula' : 'bg_valFormula';
+
+  const fieldChips = [
+    ['[sales]', '売上額'], ['[gpAmt]', '粗利額'], ['[qty]', '銷量'], ['[disc]', '値引額'],
+    ['[dept!sales]', '跨分頁:部門売上'], ['[sub!sales]', '跨分頁:小分類売上'], ['[item!sales]', '跨分頁:單品売上']
+  ].map(([code, lbl]) => `<span class="chip" onclick="insertToken('${code}')">${lbl} ${code}</span>`).join('');
+
+  const fnChips = ['SUM()', 'AVG()', 'COUNT()', ' + ', ' - ', ' * ', ' / ', ' * 100']
+    .map(f => `<span class="chip chip-fn" onclick="insertToken('${f}')">${f}</span>`).join('');
+
+  document.getElementById('blockModalBody').innerHTML = `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">🎨 視覺圖表型態</label>
+        <select class="form-control" id="bg_visualType" onchange="appState.tabBlocks[appState.activeTab][editingIdx].visualType=this.value;openBlockGear(editingIdx);">
+          <option value="kpi" ${b.visualType==='kpi'?'selected':''}>🔢 數字 KPI 卡</option>
+          <option value="gauge" ${b.visualType==='gauge'?'selected':''}>⏱️ 達成率儀表板</option>
+          <option value="donut" ${b.visualType==='donut'?'selected':''}>🍩 空心圓環圖</option>
+          <option value="pie" ${b.visualType==='pie'?'selected':''}>🥧 實心圓餅圖</option>
+          <option value="hbar" ${b.visualType==='hbar'?'selected':''}>📊 橫向長條排行</option>
+          <option value="vbar" ${b.visualType==='vbar'?'selected':''}>📶 直立柱狀圖</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">📑 資料來源分頁</label>
+        <select class="form-control" id="bg_sheet">
+          <option value="dept" ${b.sheet==='dept'?'selected':''}>貼上_部門</option>
+          <option value="sub" ${b.sheet==='sub'?'selected':''}>貼上_小分類 (葉節點)</option>
+          <option value="item" ${b.sheet==='item'?'selected':''}>貼上_單品</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">卡片標題</label><input class="form-control" id="bg_title" value="${b.title}"></div>
+      <div class="form-group"><label class="form-label">寬度</label>
+        <select class="form-control" id="bg_span">
+          <option value="1" ${b.span==1?'selected':''}>1格 (半寬)</option>
+          <option value="2" ${b.span==2?'selected':''}>2格 (全寬)</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">高度</label>
+        <select class="form-control" id="bg_height">
+          <option value="compact" ${b.height==='compact'?'selected':''}>緊湊</option>
+          <option value="normal" ${b.height==='normal'?'selected':''}>標準</option>
+          <option value="tall" ${b.height==='tall'?'selected':''}>加高</option>
+        </select>
+      </div>
+    </div>
+    ${isSingle ? `
+      <div class="form-group">
+        <label class="form-label">✍️ 指標計算公式 (點下方按鈕快速插入)</label>
+        <textarea class="form-control" id="bg_formula" rows="2" onfocus="activeInputId='bg_formula'">${b.formula||''}</textarea>
+        <div class="chip-box">${fnChips}${fieldChips}</div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">單位</label><input class="form-control" id="bg_unit" value="${b.unit||''}"></div>
+        <div class="form-group"><label class="form-label">配色</label>
+          <select class="form-control" id="bg_colorMode">
+            <option value="accent" ${b.colorMode==='accent'?'selected':''}>科技藍</option>
+            <option value="pos_green_neg_red" ${b.colorMode==='pos_green_neg_red'?'selected':''}>正綠負紅</option>
+            <option value="amber" ${b.colorMode==='amber'?'selected':''}>琥珀黃</option>
+            <option value="text" ${b.colorMode==='text'?'selected':''}>純白</option>
+          </select>
+        </div>
+      </div>
+    ` : `
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">分組維度</label>
+          <select class="form-control" id="bg_groupCol">
+            <option value="store" ${b.groupCol==='store'?'selected':''}>分店代號 (store)</option>
+            <option value="gpName" ${b.groupCol==='gpName'?'selected':''}>大分類名稱 (gpName)</option>
+            <option value="subName" ${b.groupCol==='subName'?'selected':''}>小分類名稱 (subName)</option>
+            <option value="itemName" ${b.groupCol==='itemName'?'selected':''}>商品名稱 (itemName)</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">顯示筆數 (Top N)</label><input type="number" class="form-control" id="bg_topN" value="${b.topN||6}"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">✍️ 分組數值公式</label>
+        <textarea class="form-control" id="bg_valFormula" rows="2" onfocus="activeInputId='bg_valFormula'">${b.valFormula||'SUM([sales])'}</textarea>
+        <div class="chip-box">${fnChips}${fieldChips}</div>
+      </div>
+    `}
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="saveBlockGear()">✅ 套用設定</button>
+  `;
+  document.getElementById('blockModal').classList.add('open');
+}
+
+function saveBlockGear() {
+  const b = appState.tabBlocks[appState.activeTab][editingIdx];
+  b.visualType = document.getElementById('bg_visualType').value;
+  b.sheet = document.getElementById('bg_sheet').value;
+  b.title = document.getElementById('bg_title').value;
+  b.span = parseInt(document.getElementById('bg_span').value, 10) || 1;
+  b.height = document.getElementById('bg_height').value;
+  if (document.getElementById('bg_formula')) {
+    b.formula = document.getElementById('bg_formula').value;
+    b.subText = '公式：' + b.formula;
+  }
+  if (document.getElementById('bg_unit')) b.unit = document.getElementById('bg_unit').value;
+  if (document.getElementById('bg_colorMode')) b.colorMode = document.getElementById('bg_colorMode').value;
+  if (document.getElementById('bg_groupCol')) b.groupCol = document.getElementById('bg_groupCol').value;
+  if (document.getElementById('bg_topN')) b.topN = parseInt(document.getElementById('bg_topN').value, 10) || 6;
+  if (document.getElementById('bg_valFormula')) b.valFormula = document.getElementById('bg_valFormula').value;
+  closeModal('blockModal');
+  renderAll();
+}
+
+function openMasterGear() {
+  const savedTpls = JSON.parse(localStorage.getItem('bi_3tier_tpls') || '[]');
+
+  document.getElementById('masterModalBody').innerHTML = `
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">戰情室主標題</label>
+        <input class="form-control" id="mg_title" value="${appState.title}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">積木畫布欄數</label>
+        <select class="form-control" id="mg_gridCols">
+          <option value="1" ${appState.gridCols==1?'selected':''}>1 欄</option>
+          <option value="2" ${appState.gridCols==2?'selected':''}>2 欄 (手機推薦)</option>
+          <option value="3" ${appState.gridCols==3?'selected':''}>3 欄 (電腦推薦)</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="saveMasterGear()">✅ 套用格局設定</button>
+
+    <div class="form-label" style="color:var(--accent);">📦 樣板庫 (儲存或套用整套三層積木配置)</div>
+    ${savedTpls.map((t, i) => `
+      <div class="tpl-card">
+        <div style="font-size:13px;font-weight:700;">⭐ ${t.name}</div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn btn-primary btn-sm" onclick="applySavedTpl(${i})">套用</button>
+          <button class="btn btn-gear btn-sm" onclick="delSavedTpl(${i})">✕</button>
+        </div>
+      </div>
+    `).join('') || '<div class="kpi-sub" style="margin-bottom:8px;">尚未儲存自訂樣板</div>'}
+
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <input class="form-control" id="newTplName" placeholder="輸入樣板名稱">
+      <button class="btn btn-export" style="white-space:nowrap;" onclick="saveNewTpl()">儲存目前樣板</button>
+    </div>
+  `;
+  document.getElementById('masterModal').classList.add('open');
+}
+
+function saveMasterGear() {
+  appState.title = document.getElementById('mg_title').value || appState.title;
+  appState.gridCols = parseInt(document.getElementById('mg_gridCols').value, 10) || 2;
+  closeModal('masterModal');
+  renderAll();
+}
+function saveNewTpl() {
+  const name = document.getElementById('newTplName').value.trim();
+  if (!name) return;
+  const list = JSON.parse(localStorage.getItem('bi_3tier_tpls') || '[]');
+  list.push({ name, tabBlocks: JSON.parse(JSON.stringify(appState.tabBlocks)), gridCols: appState.gridCols });
+  localStorage.setItem('bi_3tier_tpls', JSON.stringify(list));
+  openMasterGear();
+}
+function applySavedTpl(i) {
+  const list = JSON.parse(localStorage.getItem('bi_3tier_tpls') || '[]');
+  if (list[i]) {
+    appState.tabBlocks = JSON.parse(JSON.stringify(list[i].tabBlocks));
+    appState.gridCols = list[i].gridCols || 2;
+    closeModal('masterModal');
+    renderAll();
+  }
+}
+function delSavedTpl(i) {
+  const list = JSON.parse(localStorage.getItem('bi_3tier_tpls') || '[]');
+  list.splice(i, 1);
+  localStorage.setItem('bi_3tier_tpls', JSON.stringify(list));
+  openMasterGear();
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ================= 11. Excel 匯入與獨立頁匯出 =================
+function handleExcelUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    if (typeof XLSX === 'undefined') return alert('無法載入 Excel 解析器，請確認網路連線');
+    const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+    const getSheetJson = (name) => wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' }) : [];
+    ingestRecords(file.name, getSheetJson('貼上_部門'), getSheetJson('貼上_小分類'), getSheetJson('貼上_單品'));
+    renderAll();
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value = '';
+}
+
+document.getElementById('fileInput').addEventListener('change', handleExcelUpload);
+document.getElementById('heroFileInput').addEventListener('change', handleExcelUpload);
+
+function exportStandalone() {
+  if (!hasData) return alert('請先匯入 Excel 資料再匯出');
+  const cloneDoc = document.documentElement.cloneNode(true);
+  cloneDoc.querySelector('body').classList.remove('edit-mode');
+  const scriptInject = cloneDoc.createElement('script');
+  scriptInject.textContent = `
+    hasData = true;
+    rawWorkbook = ${JSON.stringify(rawWorkbook)};
+    appState = ${JSON.stringify(appState)};
+    isEditMode = false;
+    renderAll();
+  `;
+  cloneDoc.querySelector('body').appendChild(scriptInject);
+  const blob = new Blob(['<!DOCTYPE html>\n' + cloneDoc.outerHTML], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${appState.title}_${rawWorkbook.period}.html`;
+  a.click();
+}
+
+renderAll();
+</script>
+</body>
+</html>
