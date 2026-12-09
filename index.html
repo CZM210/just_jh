@@ -1990,30 +1990,6 @@ function delSavedTpl(i) {
 }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-// ================= 10.5 使用紀錄回報 (直接沿用查詢器 Google 試算表 Log) =================
-const GAS_LOG_URL = "https://script.google.com/macros/s/AKfycbxa4ScSnIdj3RSWkGLY7w98UUCn5oHQf-Gx0Pp9UO6fDjMlOjWxWt9gUttekXVtc2fHmg/exec";
-
-function reportUsageEvent(actionType, detailInfo) {
-  if (!GAS_LOG_URL) return;
-  try {
-    // 兼容查詢器試算表欄位：時間 | 關鍵字(工具與動作) | 結果筆數(分店/品項數) | IP位置 | 裝置資訊
-    const payload = {
-      keyword: `[BI戰情室] ${actionType} | ${detailInfo || ""}`,
-      count: rawWorkbook ? rawWorkbook.stores.length : 0,
-      userAgent: navigator.userAgent || "",
-      appName: "門市營運三層積木BI戰情室",
-      action: actionType,
-      detail: detailInfo || ""
-    };
-    fetch(GAS_LOG_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    }).catch(() => {});
-  } catch (e) {}
-}
-
 // ================= 11. Excel 匯入與獨立頁匯出 =================
 function handleExcelUpload(e) {
   const file = e.target.files[0];
@@ -2024,8 +2000,8 @@ function handleExcelUpload(e) {
     const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
     const getSheetJson = (name) => wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' }) : [];
     ingestRecords(file.name, getSheetJson('貼上_部門'), getSheetJson('貼上_小分類'), getSheetJson('貼上_單品'));
-    reportUsageEvent("匯入Excel", `檔名:${file.name} | 期間:${rawWorkbook.period} | 分店數:${rawWorkbook.stores.length}`);
     renderAll();
+    reportUsageEvent("匯入Excel", "檔名:" + file.name + " | 期間:" + rawWorkbook.period);
   };
   reader.readAsArrayBuffer(file);
   e.target.value = '';
@@ -2045,7 +2021,7 @@ function exportStandalone() {
     appState = ${JSON.stringify(appState)};
     isEditMode = false;
     renderAll();
-    reportUsageEvent("開啟匯出獨立頁", `期間:${rawWorkbook.period}`);
+    reportUsageEvent("開啟匯出獨立頁", "期間:" + rawWorkbook.period);
   `;
   cloneDoc.querySelector('body').appendChild(scriptInject);
   const blob = new Blob(['<!DOCTYPE html>\n' + cloneDoc.outerHTML], { type: 'text/html;charset=utf-8' });
@@ -2053,6 +2029,24 @@ function exportStandalone() {
   a.href = URL.createObjectURL(blob);
   a.download = `${appState.title}_${rawWorkbook.period}.html`;
   a.click();
+}
+
+
+function reportUsageEvent(actionType, detailInfo) {
+  setTimeout(function() {
+    try {
+      fetch("https://script.google.com/macros/s/AKfycbxa4ScSnIdj3RSWkGLY7w98UUCn5oHQf-Gx0Pp9UO6fDjMlOjWxWt9gUttekXVtc2fHmg/exec", {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          keyword: "[BI戰情室] " + actionType + " | " + (detailInfo || ""),
+          count: (typeof rawWorkbook !== "undefined" && rawWorkbook.stores) ? rawWorkbook.stores.length : 0,
+          userAgent: navigator.userAgent || ""
+        })
+      }).catch(function() {});
+    } catch (e) {}
+  }, 100);
 }
 
 renderAll();
