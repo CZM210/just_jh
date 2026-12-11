@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>0159 門市銷售 BI 戰情指揮中心 v9</title>
+<style>
+  :root {
+    --bg-deep: #050811;
+    --bg-panel: #0f172a;
+    --bg-card: #131c31;
+    --border-glow: rgba(56, 189, 248, 0.28);
+    --cyan: #38bdf8;
+    --emerald: #10b981;
+    --crimson: #f43f5e;
+    --amber: #f59e0b;
+    --text-bright: #f8fafc;
+    --text-dim: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Microsoft JhengHei", sans-serif; }
+  body { background: var(--bg-deep); color: var(--text-bright); padding: 14px; min-height: 100vh; max-width: 1220px; margin: 0 auto; }
+
+  .hud-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    background: var(--bg-panel); border: 1px solid var(--border-glow); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 12px; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); }
+  .brand h1 { font-size: 18px; font-weight: 800; color: var(--cyan); }
+  .tag-pill {
+    font-size: 12px; padding: 3px 10px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); color: var(--cyan); font-weight: 700;
+  }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .btn-group { display: inline-flex; background: #090d1a; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 3px; flex-wrap: wrap; }
+  .mode-btn {
+    background: transparent; color: var(--text-dim); border: none; padding: 5px 10px;
+    border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700;
+  }
+  .mode-btn.active { background: var(--cyan); color: #050811; }
+  select, input[type="date"], input[type="text"] {
+    background: #090d1a; color: var(--text-bright); border: 1px solid rgba(56, 189, 248, 0.4);
+    padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  }
+  .sub-bar {
+    background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 8px 14px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; font-size: 12px; color: var(--text-dim);
+  }
+  .sub-bar strong { color: var(--cyan); }
+  .valid-badge {
+    background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7; padding: 2px 8px; border-radius: 5px; font-weight: 700; margin-left: 4px;
+  }
+  .auto-shift-note {
+    background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d; padding: 2px 7px; border-radius: 5px; font-size: 11px; margin-left: 6px;
+  }
+
+  .breadcrumb-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    background: var(--bg-card); border: 1px solid var(--border-glow); border-radius: 10px;
+    padding: 9px 14px; margin-bottom: 12px; gap: 8px;
+  }
+  .crumb-path { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; flex-wrap: wrap; }
+  .crumb-link { color: var(--cyan); cursor: pointer; text-decoration: underline; }
+  .crumb-sep { color: var(--text-dim); }
+  .btn-back {
+    background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.45);
+    padding: 5px 12px; border-radius: 6px; font-weight: 800; font-size: 12px; cursor: pointer;
+  }
+  .btn-back:hover { background: var(--cyan); color: #050811; }
+
+  .global-kpi-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi-box { background: var(--bg-panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px 14px; }
+  .kpi-box .lbl { font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
+  .kpi-box .num { font-size: 22px; font-weight: 900; font-family: Consolas, monospace; }
+  .kpi-box .sub-diff { font-size: 12px; margin-top: 4px; font-weight: 700; }
+
+  .c-up { color: var(--crimson); }
+  .c-down { color: var(--emerald); }
+  .c-flat { color: var(--text-dim); }
+  .c-cyan { color: var(--cyan); }
+  .c-amber { color: var(--amber); }
+
+  .chart-panel {
+    background: var(--bg-panel); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+    padding: 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px;
+  }
+  .donut-wrap { position: relative; width: 125px; height: 125px; flex-shrink: 0; }
+  .donut-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  }
+  .donut-center span { font-size: 11px; color: var(--text-dim); }
+  .donut-center b { font-size: 14px; color: var(--text-bright); margin-top: 2px; }
+  .legend-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    gap: 6px 14px; max-height: 165px; overflow-y: auto; font-size: 12px;
+  }
+  .legend-item { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; border-radius: 4px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; flex-shrink: 0; }
+
+  /* 小卡排序與顯示筆數工具列 */
+  .card-sort-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    background: var(--bg-panel); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; gap: 8px;
+  }
+  .sort-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip-btn {
+    background: #090d1a; color: var(--text-dim); border: 1px solid rgba(255,255,255,0.15);
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .chip-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(56, 189, 248, 0.14); }
+  .chip-btn.alert.active { border-color: var(--crimson); color: #fff; background: var(--crimson); }
+
+  .show-all-label {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    font-size: 12px; font-weight: 800; color: var(--amber);
+    background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.38);
+    padding: 4px 10px; border-radius: 6px; user-select: none;
+  }
+  .show-all-label input[type="checkbox"] {
+    width: 15px; height: 15px; accent-color: var(--amber); cursor: pointer;
+  }
+
+  /* 階層卡片網格 */
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(325px, 1fr)); gap: 12px; }
+  .drill-card {
+    background: var(--bg-panel); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+    padding: 13px; cursor: pointer; transition: border-color 0.15s;
+  }
+  .drill-card:hover { border-color: var(--cyan); }
+  .drill-card.is-up { border-top: 3px solid var(--crimson); }
+  .drill-card.is-down { border-top: 3px solid var(--emerald); }
+  .drill-card.is-flat { border-top: 3px solid var(--cyan); }
+
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .card-badge { font-size: 16px; font-weight: 900; background: rgba(255,255,255,0.08); padding: 3px 10px; border-radius: 6px; color: var(--text-bright); }
+  .growth-pill {
+    font-size: 12.5px; font-weight: 900; font-family: Consolas, monospace;
+    padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,0.06);
+  }
+  .growth-pill.c-up { background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.45); }
+  .growth-pill.c-down { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); }
+
+  .energy-track { width: 100%; height: 5px; background: rgba(255,255,255,0.09); border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+  .energy-fill { height: 100%; border-radius: 4px; }
+
+  .compare-box {
+    background: #070b16; border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 8px; padding: 8px 6px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .compare-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
+  .compare-row.prev-row { border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 7px; }
+  .m-cell .m-k { font-size: 10.5px; color: var(--text-dim); display: block; margin-bottom: 2px; }
+  .m-cell .m-v { font-size: 13.5px; font-weight: 800; font-family: Consolas, monospace; color: var(--text-bright); }
+  .prev-row .m-cell .m-v { color: #cbd5e1; font-size: 12.5px; font-weight: 700; }
+
+  .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; font-size: 11px; color: var(--text-dim); gap: 6px; }
+  .drill-hint { color: var(--cyan); font-weight: 800; flex-shrink: 0; }
+
+  /* 第四層：單品明細 */
+  .filter-toolbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 10px; background: var(--bg-panel); padding: 10px 12px;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+  }
+  .item-cards-list { display: flex; flex-direction: column; gap: 8px; }
+  .prod-card {
+    background: var(--bg-panel); border: 1px solid rgba(255,255,255,0.11);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .prod-card.alert-card { border-left: 4px solid var(--crimson); }
+  .pc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 5px; }
+  .pc-title { font-size: 14px; font-weight: 800; color: var(--text-bright); line-height: 1.35; }
+  .tag-promo { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 800; margin-right: 4px; }
+  .tag-code { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.4); padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 800; }
+  .pc-sub { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--text-dim); font-family: Consolas, monospace; margin-bottom: 8px; gap: 6px; }
+  .copy-tag { background: rgba(56,189,248,0.15); color: var(--cyan); border: 1px solid rgba(56,189,248,0.35); padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 700; }
+
+  .pc-metrics {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
+    background: #070b16; padding: 7px 5px; border-radius: 8px; text-align: center;
+  }
+  @media (max-width: 720px) { .pc-metrics { grid-template-columns: repeat(4, 1fr); gap: 6px 4px; } }
+  .pm-cell .pk { display: block; font-size: 10px; color: var(--text-dim); margin-bottom: 2px; }
+  .pm-cell .pv { display: block; font-size: 12.5px; font-weight: 800; font-family: Consolas, monospace; }
+  .pm-cell.highlight-amt { background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; padding: 2px; }
+  .pm-cell.zero-stock { background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.5); border-radius: 6px; padding: 2px; }
+
+  .error-box { background: rgba(244, 63, 94, 0.15); border: 1px solid var(--crimson); color: #fecdd3; padding: 20px; border-radius: 10px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<div id="mobileLoaderBox" style="display:none; max-width:480px; margin:40px auto; background:#0f172a; border:1px solid rgba(56,189,248,0.4); border-radius:14px; padding:24px; text-align:center;">
+  <div style="font-size:36px; margin-bottom:10px;">📱</div>
+  <h2 style="color:#38bdf8; font-size:18px; margin-bottom:10px;">手機本地模式：請載入 data.js</h2>
+  <p style="color:#94a3b8; font-size:13px; line-height:1.6; margin-bottom:18px;">
+    Android 瀏覽器基於安全限制，直接點開 HTML 時無法自動讀取同資料夾的 <code>data.js</code>。<br>請點擊下方按鈕選取資料夾內的 <b>data.js</b> 即可開啟：
+  </p>
+  <label style="display:inline-block; background:linear-gradient(135deg,#0284c7,#2563eb); color:#fff; padding:12px 24px; border-radius:10px; font-weight:800; font-size:15px; cursor:pointer;">
+    📂 選取 data.js 檔案
+    <input type="file" accept=".js,.json,text/javascript,application/javascript" style="display:none;" onchange="loadDataFromFile(this)">
+  </label>
+</div>
+
+<div id="app">
+  <div class="hud-header">
+    <div class="brand">
+      <div class="pulse-dot"></div>
+      <h1>門市銷售 BI 戰情指揮中心</h1>
+      <span class="tag-pill" id="storeBadge">店號：0159</span>
+    </div>
+    <div class="controls">
+      <div class="btn-group">
+        <button class="mode-btn active" data-mode="day" onclick="setMode('day')">單日 (前日比)</button>
+        <button class="mode-btn" data-mode="week_mon" onclick="setMode('week_mon')">完整週 (週一至日)</button>
+        <button class="mode-btn" data-mode="week_wed" onclick="setMode('week_wed')">完整週 (週三至二)</button>
+        <button class="mode-btn" data-mode="4week_roll" onclick="setMode('4week_roll')">近28天滾動</button>
+        <button class="mode-btn" data-mode="custom" onclick="setMode('custom')">自訂區間</button>
+      </div>
+      <span id="anchorWrap">
+        <select id="dateSelect" onchange="renderCurrentLevel()"></select>
+      </span>
+      <span id="customWrap" style="display:none;">
+        <input type="date" id="customStart" onchange="renderCurrentLevel()"> ~
+        <input type="date" id="customEnd" onchange="renderCurrentLevel()">
+      </span>
+    </div>
+  </div>
+
+  <div class="sub-bar">
+    <div id="periodSummary">載入中...</div>
+    <div id="dataRangeInfo"></div>
+  </div>
+
+  <div class="breadcrumb-bar" id="breadcrumbBar">
+    <div class="crumb-path" id="crumbPath"></div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <select id="quickLevelSelect" onchange="handleQuickJump(this.value)" style="display:none;"></select>
+      <button class="btn-back" id="btnBack" style="display:none;" onclick="goBack()">◀ 返回上一層</button>
+    </div>
+  </div>
+
+  <div class="global-kpi-bar" id="kpiBar"></div>
+
+  <div class="chart-panel" id="chartPanel">
+    <div class="donut-wrap">
+      <svg id="donutSvg" viewBox="0 0 36 36" style="width:100%;height:100%;transform:rotate(-90deg)"></svg>
+      <div class="donut-center">
+        <span id="donutLabel">總銷售額</span>
+        <b id="donutTotal">$0</b>
+      </div>
+    </div>
+    <div class="legend-grid" id="donutLegend"></div>
+  </div>
+
+  <!-- 第 1~3 層小卡排序與 30 筆展開列 -->
+  <div class="card-sort-bar" id="cardSortBar">
+    <div class="sort-chips">
+      <span style="font-size:12px;color:var(--text-dim);font-weight:700;">小卡排序：</span>
+      <button class="chip-btn active" id="csort-amt" onclick="setCardSort('amt')">本期銷額 ↓</button>
+      <button class="chip-btn" id="csort-qty" onclick="setCardSort('qty')">本期銷量</button>
+      <button class="chip-btn" id="csort-moneyDiff" onclick="setCardSort('moneyDiff')">成長額 ($)</button>
+      <button class="chip-btn" id="csort-pctDiff" onclick="setCardSort('pctDiff')">成長率 (%)</button>
+      <button class="chip-btn" id="csort-shareDiff" onclick="setCardSort('shareDiff')">佔比消長 (%)</button>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <label class="show-all-label" id="cardShowAllWrap">
+        <input type="checkbox" id="chkCardShowAll" onchange="toggleCardShowAll(this.checked)">
+        <span id="cardShowAllText">顯示全部 (目前 30 / 共 30 筆)</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="cards-grid" id="cardsGrid"></div>
+
+  <!-- 第 4 層：單品明細 -->
+  <div id="level4Container" style="display:none;">
+    <div class="filter-toolbar">
+      <div class="sort-chips">
+        <span style="font-size:12px;color:var(--text-dim);font-weight:700;">單品排序：</span>
+        <button class="chip-btn active" id="sort-amt" onclick="setSort('amt')">銷售額 ↓</button>
+        <button class="chip-btn" id="sort-qty" onclick="setSort('qty')">銷售量</button>
+        <button class="chip-btn" id="sort-stock" onclick="setSort('stock')">庫存量</button>
+        <button class="chip-btn" id="sort-w1" onclick="setSort('w1')">週銷1</button>
+        <button class="chip-btn alert" id="btnZeroAlert" onclick="toggleZeroAlert()">⚠ 零庫存預警</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <label class="show-all-label" id="itemShowAllWrap">
+          <input type="checkbox" id="chkItemShowAll" onchange="toggleItemShowAll(this.checked)">
+          <span id="itemShowAllText">顯示全部 (目前 30 / 共 30 筆)</span>
+        </label>
+        <input type="text" id="itemSearch" placeholder="搜尋品名 / 店內碼 / 國際碼 / CODE..." onkeyup="renderLevel4Items()" style="width:220px;">
+      </div>
+    </div>
+    <div class="item-cards-list" id="itemCardsList"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+var RAW = window.BI_PRELOADED_DATA || null;
+var ALL_DATES = [];
+var PALETTE = [
+  "#38bdf8", "#f43f5e", "#10b981", "#f59e0b", "#a855f7", "#ec4899",
+  "#14b8a6", "#6366f1", "#84cc16", "#eab308", "#06b6d4", "#fb7185", "#64748b"
+];
+var AGG_CACHE = {};
+var DEFAULT_LIMIT = 30;
+var DONUT_TOP_N = 12;
+
+var STATE = {
+  mode: "day",
+  level: 1,
+  dept: null,
+  mid: null,
+  sub: null,
+  cardSortKey: "amt",
+  cardSortAsc: false,
+  showAllCards: false,
+  sortKey: "amt",
+  sortAsc: false,
+  onlyZeroStock: false,
+  showAllItems: false,
+  cachedItems: []
+};
+
+function escAttr(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function pickField(obj, keys, fallback) {
+  for (var i = 0; i < keys.length; i++) {
+    if (obj[keys[i]] !== undefined && obj[keys[i]] !== null && obj[keys[i]] !== "") {
+      return obj[keys[i]];
+    }
+  }
+  return fallback;
+}
+
+function toNum(v) {
+  if (typeof v === "number") return isNaN(v) ? 0 : v;
+  if (!v) return 0;
+  var n = parseFloat(String(v).replace(/[,%$\s]/g, ""));
+  return isNaN(n) ? 0 : n;
+}
+
+function extractMidCategory(dept, sub) {
+  var s = String(sub || "").trim();
+  if (!s || s === "未分類") return dept + "-未分類";
+  var m = s.match(/^([A-Za-z0-9]{4})/);
+  if (m) return m[1].toUpperCase();
+  return s.length >= 4 ? s.substring(0, 4).toUpperCase() : s;
+}
+
+function normalizeRow(r) {
+  var dept = String(pickField(r, ["部門", "大分類", "部門名稱"], "未分類")).trim();
+  var sub = String(pickField(r, ["小分類", "中分類", "小分類名稱"], "未分類")).trim();
+  var mid = extractMidCategory(dept, sub);
+
+  return {
+    dept: dept,
+    mid: mid,
+    sub: sub,
+    storeCode: String(pickField(r, ["店內碼", "貨號", "商品代號"], "")).trim(),
+    barcode: String(pickField(r, ["國際碼", "條碼", "國碼"], "")).trim(),
+    name: String(pickField(r, ["品名", "商品名稱", "品項名稱"], "")).trim(),
+    code: String(pickField(r, ["CODE", "商品等級", "等級"], "")).trim(),
+    promo: String(pickField(r, ["檔期商品", "檔期", "促銷"], "")).trim(),
+    qty: toNum(pickField(r, ["銷售量", "銷量", "數量", "銷售數量"], 0)),
+    amt: toNum(pickField(r, ["銷售額", "銷售金額", "銷額", "金額", "實績"], 0)),
+    stock: toNum(pickField(r, ["庫存量", "庫存", "現有庫存"], 0)),
+    w1: toNum(pickField(r, ["週銷1", "週1", "W1"], 0)),
+    w2: toNum(pickField(r, ["週銷2", "週2", "W2"], 0)),
+    w3: toNum(pickField(r, ["週銷3", "週3", "W3"], 0)),
+    w4: toNum(pickField(r, ["週銷4", "週4", "W4"], 0)),
+    transit: toNum(pickField(r, ["在途量", "在途", "未到貨"], 0))
+  };
+}
+
+function fmtNum(n) {
+  return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function fmtSignedMoney(diff) {
+  var r = Math.round(diff || 0);
+  if (r > 0) return "+$" + fmtNum(r);
+  if (r < 0) return "-$" + fmtNum(Math.abs(r));
+  return "$0";
+}
+
+function fmtCompact(n) {
+  n = Math.round(n || 0);
+  if (Math.abs(n) >= 10000) return "$" + (n / 10000).toFixed(1) + "萬";
+  return "$" + fmtNum(n);
+}
+
+function getDiffInfo(curr, prev) {
+  var moneyDiff = (curr || 0) - (prev || 0);
+  var moneyText = fmtSignedMoney(moneyDiff);
+
+  if (!prev || prev === 0) {
+    if (curr > 0) return { text: "新增", moneyText: moneyText, moneyDiff: moneyDiff, cls: "c-up", cardCls: "is-up", pct: 999999 };
+    return { text: "0.0%", moneyText: "$0", moneyDiff: 0, cls: "c-flat", cardCls: "is-flat", pct: 0 };
+  }
+  var pct = (moneyDiff / prev) * 100;
+  var sign = pct > 0 ? "+" : "";
+  if (pct > 0.05) return { text: sign + pct.toFixed(1) + "%", moneyText: moneyText, moneyDiff: moneyDiff, cls: "c-up", cardCls: "is-up", pct: pct };
+  if (pct < -0.05) return { text: pct.toFixed(1) + "%", moneyText: moneyText, moneyDiff: moneyDiff, cls: "c-down", cardCls: "is-down", pct: pct };
+  return { text: "0.0%", moneyText: moneyText, moneyDiff: moneyDiff, cls: "c-flat", cardCls: "is-flat", pct: 0 };
+}
+
+function parseDate(str) {
+  var p = str.split("-");
+  return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+}
+
+function toDateStr(d) {
+  return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+}
+
+function addDays(d, days) {
+  var nd = new Date(d.getTime());
+  nd.setDate(nd.getDate() + days);
+  return nd;
+}
+
+function getMonday(d) {
+  var day = d.getDay();
+  var diff = (day === 0) ? -6 : (1 - day);
+  return addDays(d, diff);
+}
+
+function getWednesday(d) {
+  var day = d.getDay();
+  var diff = (day >= 3) ? (3 - day) : (3 - day - 7);
+  return addDays(d, diff);
+}
+
+function getDatesInRange(startStr, endStr) {
+  return ALL_DATES.filter(function(ds) { return ds >= startStr && ds <= endStr; });
+}
+
+function formatValidRange(dateList, fallbackStart, fallbackEnd) {
+  if (!dateList || dateList.length === 0) return fallbackStart + " ~ " + fallbackEnd + " (0天)";
+  if (dateList.length === 1) return dateList[0] + " (1天)";
+  return dateList[0] + " ~ " + dateList[dateList.length - 1] + " (" + dateList.length + "天)";
+}
+
+function resolveCompleteWeek(startDateObj) {
+  var curStart = toDateStr(startDateObj);
+  var curEnd = toDateStr(addDays(startDateObj, 6));
+  var curDates = getDatesInRange(curStart, curEnd);
+  var autoShifted = false;
+
+  var guard = 0;
+  while (curDates.length < 7 && guard < 12) {
+    startDateObj = addDays(startDateObj, -7);
+    curStart = toDateStr(startDateObj);
+    curEnd = toDateStr(addDays(startDateObj, 6));
+    curDates = getDatesInRange(curStart, curEnd);
+    autoShifted = true;
+    guard++;
+  }
+
+  var prevStart = toDateStr(addDays(startDateObj, -7));
+  var prevEnd = toDateStr(addDays(startDateObj, -1));
+  var prevDates = getDatesInRange(prevStart, prevEnd);
+
+  return {
+    curStart: curStart,
+    curEnd: curEnd,
+    curDates: curDates,
+    prevStart: prevStart,
+    prevEnd: prevEnd,
+    prevDates: prevDates,
+    autoShifted: autoShifted
+  };
+}
+
+function setMode(mode) {
+  STATE.mode = mode;
+  var btns = document.querySelectorAll(".mode-btn");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle("active", btns[i].getAttribute("data-mode") === mode);
+  }
+  document.getElementById("anchorWrap").style.display = (mode === "custom") ? "none" : "inline";
+  document.getElementById("customWrap").style.display = (mode === "custom") ? "inline" : "none";
+  renderCurrentLevel();
+}
+
+function calcPeriods() {
+  var anchorStr = document.getElementById("dateSelect").value;
+  var anchor = parseDate(anchorStr);
+  var curDates, prevDates, curStart, curEnd, prevStart, prevEnd, compLabel, rangeHint, shiftNote = "";
+
+  if (STATE.mode === "day") {
+    curStart = anchorStr;
+    curEnd = anchorStr;
+    var idx = ALL_DATES.indexOf(anchorStr);
+    var prevStr = (idx > 0) ? ALL_DATES[idx - 1] : toDateStr(addDays(anchor, -1));
+    prevStart = prevStr;
+    prevEnd = prevStr;
+    curDates = getDatesInRange(curStart, curEnd);
+    prevDates = getDatesInRange(prevStart, prevEnd);
+    compLabel = "前日比 (" + prevStr.slice(5) + ")";
+    rangeHint = "單日銷售";
+  } else if (STATE.mode === "week_mon") {
+    var wMon = resolveCompleteWeek(getMonday(anchor));
+    curStart = wMon.curStart; curEnd = wMon.curEnd; curDates = wMon.curDates;
+    prevStart = wMon.prevStart; prevEnd = wMon.prevEnd; prevDates = wMon.prevDates;
+    compLabel = "前完整週比 (一~日)";
+    rangeHint = "完整週 (一~日)";
+    if (wMon.autoShifted) shiftNote = "⚡當週未滿7天，已自動對齊最近完整週";
+  } else if (STATE.mode === "week_wed") {
+    var wWed = resolveCompleteWeek(getWednesday(anchor));
+    curStart = wWed.curStart; curEnd = wWed.curEnd; curDates = wWed.curDates;
+    prevStart = wWed.prevStart; prevEnd = wWed.prevEnd; prevDates = wWed.prevDates;
+    compLabel = "前完整週比 (三~二)";
+    rangeHint = "完整週 (三~二)";
+    if (wWed.autoShifted) shiftNote = "⚡當週未滿7天，已自動對齊最近完整週";
+  } else if (STATE.mode === "4week_roll") {
+    var s = addDays(anchor, -27);
+    curStart = toDateStr(s);
+    curEnd = anchorStr;
+    prevStart = toDateStr(addDays(s, -28));
+    prevEnd = toDateStr(addDays(anchor, -28));
+    curDates = getDatesInRange(curStart, curEnd);
+    prevDates = getDatesInRange(prevStart, prevEnd);
+    compLabel = "前28天比";
+    rangeHint = "近28天滾動";
+  } else {
+    curStart = document.getElementById("customStart").value || anchorStr;
+    curEnd = document.getElementById("customEnd").value || anchorStr;
+    var d1 = parseDate(curStart), d2 = parseDate(curEnd);
+    var span = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+    prevStart = toDateStr(addDays(d1, -span));
+    prevEnd = toDateStr(addDays(d1, -1));
+    curDates = getDatesInRange(curStart, curEnd);
+    prevDates = getDatesInRange(prevStart, prevEnd);
+    compLabel = "前區間比 (" + span + "天)";
+    rangeHint = "自訂區間";
+  }
+
+  return {
+    curDates: curDates,
+    prevDates: prevDates,
+    rangeHint: rangeHint,
+    shiftNote: shiftNote,
+    curValidText: formatValidRange(curDates, curStart, curEnd),
+    prevValidText: formatValidRange(prevDates, prevStart, prevEnd),
+    compLabel: compLabel
+  };
+}
+
+function aggregateDates(dateList) {
+  var cacheKey = dateList.join(",");
+  if (AGG_CACHE[cacheKey]) return AGG_CACHE[cacheKey];
+
+  var totalAmt = 0, totalQty = 0;
+  var deptMap = {}, midMap = {}, subMap = {}, itemMap = {};
+
+  for (var i = 0; i < dateList.length; i++) {
+    var ds = dateList[i];
+    var rows = RAW.dailyData[ds] || [];
+    var isLatest = (i === dateList.length - 1);
+
+    for (var j = 0; j < rows.length; j++) {
+      var r = normalizeRow(rows[j]);
+      totalAmt += r.amt;
+      totalQty += r.qty;
+
+      if (!deptMap[r.dept]) deptMap[r.dept] = { name: r.dept, amt: 0, qty: 0 };
+      deptMap[r.dept].amt += r.amt;
+      deptMap[r.dept].qty += r.qty;
+
+      var midKey = r.dept + "||" + r.mid;
+      if (!midMap[midKey]) midMap[midKey] = { key: midKey, dept: r.dept, name: r.mid, amt: 0, qty: 0 };
+      midMap[midKey].amt += r.amt;
+      midMap[midKey].qty += r.qty;
+
+      var subKey = r.dept + "||" + r.mid + "||" + r.sub;
+      if (!subMap[subKey]) subMap[subKey] = { key: subKey, dept: r.dept, mid: r.mid, name: r.sub, amt: 0, qty: 0 };
+      subMap[subKey].amt += r.amt;
+      subMap[subKey].qty += r.qty;
+
+      var codeKey = r.storeCode || r.barcode || r.name;
+      if (!itemMap[codeKey]) {
+        itemMap[codeKey] = {
+          dept: r.dept, mid: r.mid, sub: r.sub, storeCode: r.storeCode, barcode: r.barcode,
+          name: r.name, code: r.code, promo: r.promo,
+          amt: 0, qty: 0, stock: r.stock, w1: r.w1, w2: r.w2, w3: r.w3, w4: r.w4, transit: r.transit
+        };
+      }
+      itemMap[codeKey].amt += r.amt;
+      itemMap[codeKey].qty += r.qty;
+      if (isLatest) {
+        itemMap[codeKey].stock = r.stock;
+        itemMap[codeKey].w1 = r.w1;
+        itemMap[codeKey].w2 = r.w2;
+        itemMap[codeKey].w3 = r.w3;
+        itemMap[codeKey].w4 = r.w4;
+        itemMap[codeKey].transit = r.transit;
+        if (r.promo) itemMap[codeKey].promo = r.promo;
+      }
+    }
+  }
+  var res = { totalAmt: totalAmt, totalQty: totalQty, deptMap: deptMap, midMap: midMap, subMap: subMap, itemMap: itemMap };
+  AGG_CACHE[cacheKey] = res;
+  return res;
+}
+
+// 圓餅圖：最多顯示 12 個，超過 12 個的剩餘項目自動加總歸類為「其他 (剩餘 X 項)」
+function renderDonut(titleLabel, totalValue, list) {
+  document.getElementById("donutLabel").innerText = titleLabel;
+  document.getElementById("donutTotal").innerText = fmtCompact(totalValue);
+
+  var sorted = list.slice().sort(function(a, b) { return b.amt - a.amt; });
+  var displayList = [];
+
+  if (sorted.length <= DONUT_TOP_N) {
+    displayList = sorted;
+  } else {
+    displayList = sorted.slice(0, DONUT_TOP_N);
+    var otherAmt = 0;
+    var restCount = sorted.length - DONUT_TOP_N;
+    for (var k = DONUT_TOP_N; k < sorted.length; k++) {
+      otherAmt += (sorted[k].amt || 0);
+    }
+    displayList.push({
+      name: "其他 (" + restCount + "項)",
+      amt: otherAmt,
+      isOther: true
+    });
+  }
+
+  var base = totalValue > 0 ? totalValue : 1;
+  var cum = 0;
+  var svg = '<circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#1e293b" stroke-width="3.8"></circle>';
+  var leg = "";
+
+  for (var i = 0; i < displayList.length; i++) {
+    var it = displayList[i];
+    var pct = Math.max(0, (it.amt / base) * 100);
+    var col = it.isOther ? "#64748b" : PALETTE[i % DONUT_TOP_N];
+    if (pct > 0) {
+      svg += '<circle cx="18" cy="18" r="15.915" fill="transparent" stroke="' + col + '" stroke-width="3.8" ' +
+             'stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (100 - cum).toFixed(2) + '"></circle>';
+      cum += pct;
+    }
+    leg += '<div class="legend-item"><span><i class="dot" style="background:' + col + '"></i>' + it.name + '</span><b>' + pct.toFixed(1) + '%</b></div>';
+  }
+  document.getElementById("donutSvg").innerHTML = svg;
+  document.getElementById("donutLegend").innerHTML = leg || '<div style="color:var(--text-dim);">尚無佔比數據</div>';
+}
+
+// 小卡排序與顯示筆數控制
+function setCardSort(key) {
+  if (STATE.cardSortKey === key) {
+    STATE.cardSortAsc = !STATE.cardSortAsc;
+  } else {
+    STATE.cardSortKey = key;
+    STATE.cardSortAsc = false;
+  }
+  updateCardSortButtons();
+  renderCurrentLevel();
+}
+
+function toggleCardShowAll(checked) {
+  STATE.showAllCards = checked;
+  renderCurrentLevel();
+}
+
+function updateCardSortButtons() {
+  var map = {
+    "amt": "本期銷額",
+    "qty": "本期銷量",
+    "moneyDiff": "成長額 ($)",
+    "pctDiff": "成長率 (%)",
+    "shareDiff": "佔比消長 (%)"
+  };
+  var arrow = STATE.cardSortAsc ? " ↑" : " ↓";
+  for (var k in map) {
+    var btn = document.getElementById("csort-" + k);
+    if (!btn) continue;
+    var isAct = (STATE.cardSortKey === k);
+    btn.classList.toggle("active", isAct);
+    btn.innerText = map[k] + (isAct ? arrow : "");
+  }
+}
+
+function updateCardLimitUI(totalCount, shownCount) {
+  var wrap = document.getElementById("cardShowAllWrap");
+  var chk = document.getElementById("chkCardShowAll");
+  var txt = document.getElementById("cardShowAllText");
+  chk.checked = STATE.showAllCards;
+  if (totalCount <= DEFAULT_LIMIT) {
+    wrap.style.opacity = "0.75";
+    txt.innerText = "已顯示全部 (共 " + totalCount + " 筆)";
+  } else {
+    wrap.style.opacity = "1";
+    txt.innerText = "顯示全部 (目前 " + shownCount + " / 共 " + totalCount + " 筆)";
+  }
+}
+
+function sortCardList(list, curBaseTotal, prevBaseTotal) {
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i];
+    var diff = getDiffInfo(it.amt, it.prevAmt);
+    var curShare = curBaseTotal > 0 ? (it.amt / curBaseTotal * 100) : 0;
+    var prevShare = prevBaseTotal > 0 ? (it.prevAmt / prevBaseTotal * 100) : 0;
+    it._moneyDiff = diff.moneyDiff;
+    it._pctDiff = diff.pct;
+    it._shareDiff = curShare - prevShare;
+  }
+  var key = STATE.cardSortKey;
+  var dir = STATE.cardSortAsc ? 1 : -1;
+  list.sort(function(a, b) {
+    var va = (key === "amt") ? a.amt : (key === "qty") ? a.qty : (key === "moneyDiff") ? a._moneyDiff : (key === "pctDiff") ? a._pctDiff : a._shareDiff;
+    var vb = (key === "amt") ? b.amt : (key === "qty") ? b.qty : (key === "moneyDiff") ? b._moneyDiff : (key === "pctDiff") ? b._pctDiff : b._shareDiff;
+    return (va - vb) * dir;
+  });
+}
+
+function goLevel1() {
+  STATE.level = 1; STATE.dept = null; STATE.mid = null; STATE.sub = null;
+  STATE.showAllCards = false;
+  renderCurrentLevel();
+}
+function goLevel2(dept) {
+  STATE.level = 2; STATE.dept = dept; STATE.mid = null; STATE.sub = null;
+  STATE.showAllCards = false;
+  renderCurrentLevel();
+}
+function goLevel3(mid) {
+  STATE.level = 3; STATE.mid = mid; STATE.sub = null;
+  STATE.showAllCards = false;
+  renderCurrentLevel();
+}
+function goLevel4(sub) {
+  STATE.level = 4; STATE.sub = sub; STATE.onlyZeroStock = false;
+  STATE.showAllItems = false;
+  document.getElementById("btnZeroAlert").classList.remove("active");
+  document.getElementById("itemSearch").value = "";
+  renderCurrentLevel();
+}
+function goBack() {
+  if (STATE.level === 4) goLevel3(STATE.mid);
+  else if (STATE.level === 3) goLevel2(STATE.dept);
+  else if (STATE.level === 2) goLevel1();
+}
+function handleQuickJump(val) {
+  if (STATE.level === 2) goLevel2(val);
+  else if (STATE.level === 3) goLevel3(val);
+  else if (STATE.level === 4) goLevel4(val);
+}
+
+function buildCompareCardHtml(item, curBaseTotal, prevBaseTotal, onclickAttr, drillText) {
+  var curShare = curBaseTotal > 0 ? (item.amt / curBaseTotal * 100) : 0;
+  var prevShare = prevBaseTotal > 0 ? (item.prevAmt / prevBaseTotal * 100) : 0;
+  var shareDiff = curShare - prevShare;
+  var shareDiffSign = shareDiff > 0 ? "+" : "";
+  var shareDiffCls = shareDiff > 0.05 ? "c-up" : (shareDiff < -0.05 ? "c-down" : "c-flat");
+
+  var qtyDiff = (item.qty || 0) - (item.prevQty || 0);
+  var qtyDiffSign = qtyDiff > 0 ? "+" : "";
+  var qtyDiffCls = qtyDiff > 0 ? "c-up" : (qtyDiff < 0 ? "c-down" : "c-flat");
+
+  var diff = getDiffInfo(item.amt, item.prevAmt);
+  var barCol = diff.pct > 0.05 ? "var(--crimson)" : (diff.pct < -0.05 ? "var(--emerald)" : "var(--cyan)");
+
+  return '<div class="drill-card ' + diff.cardCls + '" ' + onclickAttr + '>' +
+    '<div class="card-head">' +
+      '<span class="card-badge">' + item.name + '</span>' +
+      '<span class="growth-pill ' + diff.cls + '">' + diff.moneyText + ' (' + diff.text + ')</span>' +
+    '</div>' +
+    '<div class="energy-track"><div class="energy-fill" style="width:' + Math.min(100, curShare * 3.5).toFixed(1) + '%;background:' + barCol + ';"></div></div>' +
+    '<div class="compare-box">' +
+      '<div class="compare-row">' +
+        '<div class="m-cell"><span class="m-k">本期業績比</span><span class="m-v c-cyan">' + curShare.toFixed(1) + '%</span></div>' +
+        '<div class="m-cell"><span class="m-k">本期銷量</span><span class="m-v">' + fmtNum(item.qty) + '</span></div>' +
+        '<div class="m-cell"><span class="m-k">本期銷額</span><span class="m-v ' + diff.cls + '">$' + fmtNum(item.amt) + '</span></div>' +
+      '</div>' +
+      '<div class="compare-row prev-row">' +
+        '<div class="m-cell"><span class="m-k">上期業績比</span><span class="m-v">' + prevShare.toFixed(1) + '%</span></div>' +
+        '<div class="m-cell"><span class="m-k">上期銷量</span><span class="m-v">' + fmtNum(item.prevQty) + '</span></div>' +
+        '<div class="m-cell"><span class="m-k">上期銷額</span><span class="m-v">$' + fmtNum(item.prevAmt) + '</span></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card-foot">' +
+      '<span>佔比：<b class="' + shareDiffCls + '">' + shareDiffSign + shareDiff.toFixed(1) + '%</b> ｜ 量差：<b class="' + qtyDiffCls + '">' + qtyDiffSign + fmtNum(qtyDiff) + '</b></span>' +
+      '<span class="drill-hint">' + drillText + '</span>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderCurrentLevel() {
+  if (!RAW || !ALL_DATES.length) return;
+  var p = calcPeriods();
+  var cur = aggregateDates(p.curDates);
+  var prev = aggregateDates(p.prevDates);
+
+  var shiftHtml = p.shiftNote ? '<span class="auto-shift-note">' + p.shiftNote + '</span>' : '';
+  document.getElementById("periodSummary").innerHTML =
+    "<strong>" + p.rangeHint + " 本期：</strong><span class='valid-badge'>" + p.curValidText + "</span>" + shiftHtml + " ｜ " +
+    "<strong>對比前期：</strong>" + p.prevValidText;
+
+  var crumbEl = document.getElementById("crumbPath");
+  var backBtn = document.getElementById("btnBack");
+  var quickSel = document.getElementById("quickLevelSelect");
+
+  if (STATE.level === 1) {
+    crumbEl.innerHTML = '<span>🏢 第 1 層：全店部門總覽</span>';
+    backBtn.style.display = "none";
+    quickSel.style.display = "none";
+
+    document.getElementById("chartPanel").style.display = "flex";
+    document.getElementById("cardSortBar").style.display = "flex";
+    document.getElementById("cardsGrid").style.display = "grid";
+    document.getElementById("level4Container").style.display = "none";
+
+    var dDiff = getDiffInfo(cur.totalAmt, prev.totalAmt);
+    var qDiff = getDiffInfo(cur.totalQty, prev.totalQty);
+    var qtyDelta = cur.totalQty - prev.totalQty;
+    var deptList = Object.keys(cur.deptMap).map(function(k) {
+      var d = cur.deptMap[k];
+      var pd = prev.deptMap[k] || { amt: 0, qty: 0 };
+      return { name: d.name, amt: d.amt, qty: d.qty, prevAmt: pd.amt, prevQty: pd.qty };
+    });
+
+    sortCardList(deptList, cur.totalAmt, prev.totalAmt);
+    renderDonut("全店銷售佔比", cur.totalAmt, deptList);
+
+    var shownDepts = STATE.showAllCards ? deptList : deptList.slice(0, DEFAULT_LIMIT);
+    updateCardLimitUI(deptList.length, shownDepts.length);
+
+    document.getElementById("kpiBar").innerHTML =
+      '<div class="kpi-box"><div class="lbl">全店本期總銷售額</div><div class="num c-cyan">$' + fmtNum(cur.totalAmt) + '</div><div class="sub-diff">' + p.compLabel + '：<span class="' + dDiff.cls + '">' + dDiff.moneyText + ' (' + dDiff.text + ')</span></div></div>' +
+      '<div class="kpi-box"><div class="lbl">全店本期總銷售量</div><div class="num">' + fmtNum(cur.totalQty) + ' 件</div><div class="sub-diff">' + p.compLabel + '：<span class="' + qDiff.cls + '">' + (qtyDelta > 0 ? '+' : '') + fmtNum(qtyDelta) + ' 件 (' + qDiff.text + ')</span></div></div>' +
+      '<div class="kpi-box"><div class="lbl">全店上期總銷售額 / 部門數</div><div class="num c-amber">$' + fmtNum(prev.totalAmt) + '</div><div class="sub-diff" style="color:var(--text-dim);">上期銷量 ' + fmtNum(prev.totalQty) + ' 件 ｜ 共 ' + deptList.length + ' 部門</div></div>';
+
+    var cardsHtml = "";
+    for (var i = 0; i < shownDepts.length; i++) {
+      var d = shownDepts[i];
+      var attr = 'data-name="' + escAttr(d.name) + '" onclick="goLevel2(this.getAttribute(\'data-name\'))"';
+      cardsHtml += buildCompareCardHtml(d, cur.totalAmt, prev.totalAmt, attr, "中分類 ➔");
+    }
+    document.getElementById("cardsGrid").innerHTML = cardsHtml;
+  }
+  else if (STATE.level === 2) {
+    crumbEl.innerHTML =
+      '<span class="crumb-link" onclick="goLevel1()">🏢 全店部門</span>' +
+      '<span class="crumb-sep">➔</span>' +
+      '<span>🗂️ 第 2 層：' + STATE.dept + ' 部門（中分類明細）</span>';
+    backBtn.style.display = "inline-block";
+
+    var allDepts = Object.keys(cur.deptMap).sort();
+    quickSel.style.display = "inline-block";
+    quickSel.innerHTML = allDepts.map(function(dp) {
+      return '<option value="' + escAttr(dp) + '" ' + (dp === STATE.dept ? 'selected' : '') + '>切換部門：' + dp + '</option>';
+    }).join("");
+
+    document.getElementById("chartPanel").style.display = "flex";
+    document.getElementById("cardSortBar").style.display = "flex";
+    document.getElementById("cardsGrid").style.display = "grid";
+    document.getElementById("level4Container").style.display = "none";
+
+    var deptCur = cur.deptMap[STATE.dept] || { amt: 0, qty: 0 };
+    var deptPrev = prev.deptMap[STATE.dept] || { amt: 0, qty: 0 };
+    var deptShareOfStore = cur.totalAmt > 0 ? (deptCur.amt / cur.totalAmt * 100) : 0;
+    var deptDiff = getDiffInfo(deptCur.amt, deptPrev.amt);
+
+    var midList = [];
+    for (var mk in cur.midMap) {
+      var mObj = cur.midMap[mk];
+      if (mObj.dept !== STATE.dept) continue;
+      var pMid = prev.midMap[mk] || { amt: 0, qty: 0 };
+      midList.push({ name: mObj.name, amt: mObj.amt, qty: mObj.qty, prevAmt: pMid.amt, prevQty: pMid.qty });
+    }
+
+    sortCardList(midList, deptCur.amt, deptPrev.amt);
+    renderDonut(STATE.dept + " 中分類佔比", deptCur.amt, midList);
+
+    var shownMids = STATE.showAllCards ? midList : midList.slice(0, DEFAULT_LIMIT);
+    updateCardLimitUI(midList.length, shownMids.length);
+
+    document.getElementById("kpiBar").innerHTML =
+      '<div class="kpi-box"><div class="lbl">' + STATE.dept + ' 部門本期銷售額</div><div class="num c-cyan">$' + fmtNum(deptCur.amt) + '</div><div class="sub-diff">' + p.compLabel + '：<span class="' + deptDiff.cls + '">' + deptDiff.moneyText + ' (' + deptDiff.text + ')</span></div></div>' +
+      '<div class="kpi-box"><div class="lbl">佔全店業績比重</div><div class="num c-amber">' + deptShareOfStore.toFixed(1) + '%</div><div class="sub-diff" style="color:var(--text-dim);">上期銷額：$' + fmtNum(deptPrev.amt) + '</div></div>' +
+      '<div class="kpi-box"><div class="lbl">部門銷售量 / 中分類數</div><div class="num">' + fmtNum(deptCur.qty) + ' 件</div><div class="sub-diff" style="color:var(--text-dim);">上期 ' + fmtNum(deptPrev.qty) + ' 件 ｜ 共 ' + midList.length + ' 中分類</div></div>';
+
+    var midHtml = "";
+    for (var mIdx = 0; mIdx < shownMids.length; mIdx++) {
+      var md = shownMids[mIdx];
+      var mAttr = 'data-name="' + escAttr(md.name) + '" onclick="goLevel3(this.getAttribute(\'data-name\'))"';
+      midHtml += buildCompareCardHtml(md, deptCur.amt, deptPrev.amt, mAttr, "小分類 ➔");
+    }
+    document.getElementById("cardsGrid").innerHTML = midHtml;
+  }
+  else if (STATE.level === 3) {
+    crumbEl.innerHTML =
+      '<span class="crumb-link" onclick="goLevel1()">🏢 全店部門</span>' +
+      '<span class="crumb-sep">➔</span>' +
+      '<span class="crumb-link" data-dept="' + escAttr(STATE.dept) + '" onclick="goLevel2(this.getAttribute(\'data-dept\'))">🗂️ ' + STATE.dept + '</span>' +
+      '<span class="crumb-sep">➔</span>' +
+      '<span>📂 第 3 層：' + STATE.mid + ' 中分類（小分類明細）</span>';
+    backBtn.style.display = "inline-block";
+
+    var deptMids = [];
+    for (var mk2 in cur.midMap) {
+      if (cur.midMap[mk2].dept === STATE.dept) deptMids.push(cur.midMap[mk2].name);
+    }
+    deptMids.sort();
+    quickSel.style.display = "inline-block";
+    quickSel.innerHTML = deptMids.map(function(mdName) {
+      return '<option value="' + escAttr(mdName) + '" ' + (mdName === STATE.mid ? 'selected' : '') + '>切換中分類：' + mdName + '</option>';
+    }).join("");
+
+    document.getElementById("chartPanel").style.display = "flex";
+    document.getElementById("cardSortBar").style.display = "flex";
+    document.getElementById("cardsGrid").style.display = "grid";
+    document.getElementById("level4Container").style.display = "none";
+
+    var midKeyNow = STATE.dept + "||" + STATE.mid;
+    var midCur = cur.midMap[midKeyNow] || { amt: 0, qty: 0 };
+    var midPrev = prev.midMap[midKeyNow] || { amt: 0, qty: 0 };
+    var deptCurTotal = cur.deptMap[STATE.dept] ? cur.deptMap[STATE.dept].amt : 0;
+    var midShareOfDept = deptCurTotal > 0 ? (midCur.amt / deptCurTotal * 100) : 0;
+    var midDiff = getDiffInfo(midCur.amt, midPrev.amt);
+
+    var subList = [];
+    for (var sk in cur.subMap) {
+      var sObj = cur.subMap[sk];
+      if (sObj.dept !== STATE.dept || sObj.mid !== STATE.mid) continue;
+      var pSub = prev.subMap[sk] || { amt: 0, qty: 0 };
+      subList.push({ name: sObj.name, amt: sObj.amt, qty: sObj.qty, prevAmt: pSub.amt, prevQty: pSub.qty });
+    }
+
+    sortCardList(subList, midCur.amt, midPrev.amt);
+    renderDonut(STATE.mid + " 小分類佔比", midCur.amt, subList);
+
+    var shownSubs = STATE.showAllCards ? subList : subList.slice(0, DEFAULT_LIMIT);
+    updateCardLimitUI(subList.length, shownSubs.length);
+
+    document.getElementById("kpiBar").innerHTML =
+      '<div class="kpi-box"><div class="lbl">' + STATE.mid + ' 中分類本期銷售額</div><div class="num c-cyan">$' + fmtNum(midCur.amt) + '</div><div class="sub-diff">' + p.compLabel + '：<span class="' + midDiff.cls + '">' + midDiff.moneyText + ' (' + midDiff.text + ')</span></div></div>' +
+      '<div class="kpi-box"><div class="lbl">佔 ' + STATE.dept + ' 部門比重</div><div class="num c-amber">' + midShareOfDept.toFixed(1) + '%</div><div class="sub-diff" style="color:var(--text-dim);">上期銷額：$' + fmtNum(midPrev.amt) + '</div></div>' +
+      '<div class="kpi-box"><div class="lbl">中分類銷售量 / 小分類數</div><div class="num">' + fmtNum(midCur.qty) + ' 件</div><div class="sub-diff" style="color:var(--text-dim);">上期 ' + fmtNum(midPrev.qty) + ' 件 ｜ 共 ' + subList.length + ' 小分類</div></div>';
+
+    var subHtml = "";
+    for (var j = 0; j < shownSubs.length; j++) {
+      var s = shownSubs[j];
+      var sAttr = 'data-name="' + escAttr(s.name) + '" onclick="goLevel4(this.getAttribute(\'data-name\'))"';
+      subHtml += buildCompareCardHtml(s, midCur.amt, midPrev.amt, sAttr, "單品明細 ➔");
+    }
+    document.getElementById("cardsGrid").innerHTML = subHtml;
+  }
+  else if (STATE.level === 4) {
+    crumbEl.innerHTML =
+      '<span class="crumb-link" onclick="goLevel1()">🏢 全店部門</span>' +
+      '<span class="crumb-sep">➔</span>' +
+      '<span class="crumb-link" data-dept="' + escAttr(STATE.dept) + '" onclick="goLevel2(this.getAttribute(\'data-dept\'))">🗂️ ' + STATE.dept + '</span>' +
+      '<span class="crumb-sep">➔</span>' +
+      '<span class="crumb-link" data-mid="' + escAttr(STATE.mid) + '" onclick="goLevel3(this.getAttribute(\'data-mid\'))">📂 ' + STATE.mid + '</span>' +
+      '<span class="crumb-sep">➔</span>' +
+      '<span>📦 第 4 層：' + STATE.sub + '（單品明細）</span>';
+    backBtn.style.display = "inline-block";
+
+    var midSubs = [];
+    for (var sk2 in cur.subMap) {
+      if (cur.subMap[sk2].dept === STATE.dept && cur.subMap[sk2].mid === STATE.mid) {
+        midSubs.push(cur.subMap[sk2].name);
+      }
+    }
+    midSubs.sort();
+    quickSel.style.display = "inline-block";
+    quickSel.innerHTML = midSubs.map(function(sb) {
+      return '<option value="' + escAttr(sb) + '" ' + (sb === STATE.sub ? 'selected' : '') + '>切換小分類：' + sb + '</option>';
+    }).join("");
+
+    document.getElementById("chartPanel").style.display = "none";
+    document.getElementById("cardSortBar").style.display = "none";
+    document.getElementById("cardsGrid").style.display = "none";
+    document.getElementById("level4Container").style.display = "block";
+
+    var subKeyNow = STATE.dept + "||" + STATE.mid + "||" + STATE.sub;
+    var subCur = cur.subMap[subKeyNow] || { amt: 0, qty: 0 };
+    var subPrev = prev.subMap[subKeyNow] || { amt: 0, qty: 0 };
+    var subDiff = getDiffInfo(subCur.amt, subPrev.amt);
+
+    STATE.cachedItems = [];
+    for (var ik in cur.itemMap) {
+      var it = cur.itemMap[ik];
+      if (it.dept === STATE.dept && it.mid === STATE.mid && it.sub === STATE.sub) {
+        STATE.cachedItems.push(it);
+      }
+    }
+    var zeroCnt = STATE.cachedItems.filter(function(x) { return x.stock === 0; }).length;
+
+    document.getElementById("kpiBar").innerHTML =
+      '<div class="kpi-box"><div class="lbl">' + STATE.sub + ' 銷售額</div><div class="num c-cyan">$' + fmtNum(subCur.amt) + '</div><div class="sub-diff">' + p.compLabel + '：<span class="' + subDiff.cls + '">' + subDiff.moneyText + ' (' + subDiff.text + ')</span></div></div>' +
+      '<div class="kpi-box"><div class="lbl">銷售件數 / 品項數</div><div class="num">' + fmtNum(subCur.qty) + ' 件</div><div class="sub-diff" style="color:var(--text-dim);">上期 ' + fmtNum(subPrev.qty) + ' 件 ｜ 共 ' + STATE.cachedItems.length + ' 支單品</div></div>' +
+      '<div class="kpi-box"><div class="lbl">零庫存預警品項</div><div class="num c-up">' + zeroCnt + ' 品</div><div class="sub-diff" style="color:var(--text-dim);">點擊下方「零庫存預警」可快速篩選</div></div>';
+
+    renderLevel4Items();
+  }
+}
+
+function setSort(key) {
+  if (STATE.sortKey === key) STATE.sortAsc = !STATE.sortAsc;
+  else { STATE.sortKey = key; STATE.sortAsc = false; }
+
+  var map = { "amt": "銷售額", "qty": "銷售量", "stock": "庫存量", "w1": "週銷1" };
+  var arrow = STATE.sortAsc ? " ↑" : " ↓";
+  for (var k in map) {
+    var btn = document.getElementById("sort-" + k);
+    var isAct = (k === key);
+    btn.classList.toggle("active", isAct);
+    btn.innerText = map[k] + (isAct ? arrow : "");
+  }
+  renderLevel4Items();
+}
+
+function toggleZeroAlert() {
+  STATE.onlyZeroStock = !STATE.onlyZeroStock;
+  document.getElementById("btnZeroAlert").classList.toggle("active", STATE.onlyZeroStock);
+  renderLevel4Items();
+}
+
+function toggleItemShowAll(checked) {
+  STATE.showAllItems = checked;
+  renderLevel4Items();
+}
+
+function copyCode(el) {
+  var txt = el.getAttribute("data-code") || "";
+  if (navigator.clipboard && txt) navigator.clipboard.writeText(txt);
+  var old = el.innerText;
+  el.innerText = "已複製!";
+  setTimeout(function() { el.innerText = old; }, 900);
+}
+
+function renderLevel4Items() {
+  var kw = (document.getElementById("itemSearch").value || "").trim().toLowerCase();
+  var list = STATE.cachedItems.slice();
+
+  if (STATE.onlyZeroStock) {
+    list = list.filter(function(x) { return x.stock === 0; });
+  }
+  if (kw) {
+    list = list.filter(function(x) {
+      return (x.name + " " + x.storeCode + " " + x.barcode + " " + x.code).toLowerCase().indexOf(kw) !== -1;
+    });
+  }
+
+  var dir = STATE.sortAsc ? 1 : -1;
+  var k = STATE.sortKey;
+  list.sort(function(a, b) { return (a[k] - b[k]) * dir; });
+
+  var totalFiltered = list.length;
+  var shownList = STATE.showAllItems ? list : list.slice(0, DEFAULT_LIMIT);
+
+  var wrap = document.getElementById("itemShowAllWrap");
+  var chk = document.getElementById("chkItemShowAll");
+  var txt = document.getElementById("itemShowAllText");
+  chk.checked = STATE.showAllItems;
+  if (totalFiltered <= DEFAULT_LIMIT) {
+    wrap.style.opacity = "0.75";
+    txt.innerText = "已顯示全部 (共 " + totalFiltered + " 筆)";
+  } else {
+    wrap.style.opacity = "1";
+    txt.innerText = "顯示全部 (目前 " + shownList.length + " / 共 " + totalFiltered + " 筆)";
+  }
+
+  var html = "";
+  for (var i = 0; i < shownList.length; i++) {
+    var r = shownList[i];
+    var isZero = r.stock === 0;
+    var promoHtml = r.promo ? '<span class="tag-promo">' + r.promo + '</span>' : '';
+    var codeHtml = r.code ? '<span class="tag-code">CODE:' + r.code + '</span>' : '';
+    var copyTarget = r.barcode || r.storeCode;
+
+    html += '<div class="prod-card ' + (isZero ? 'alert-card' : '') + '">' +
+      '<div class="pc-top">' +
+        '<div class="pc-title">' + r.name + '</div>' +
+        '<div style="flex-shrink:0;">' + promoHtml + codeHtml + '</div>' +
+      '</div>' +
+      '<div class="pc-sub">' +
+        '<span>店內碼：' + (r.storeCode || '-') + ' ｜ 國際碼：' + (r.barcode || '-') + '</span>' +
+        '<span class="copy-tag" data-code="' + escAttr(copyTarget) + '" onclick="copyCode(this)">複製條碼</span>' +
+      '</div>' +
+      '<div class="pc-metrics">' +
+        '<div class="pm-cell highlight-amt"><span class="pk">銷售額</span><span class="pv c-cyan">$' + fmtNum(r.amt) + '</span></div>' +
+        '<div class="pm-cell"><span class="pk">銷售量</span><span class="pv">' + fmtNum(r.qty) + '</span></div>' +
+        '<div class="pm-cell ' + (isZero ? 'zero-stock' : '') + '"><span class="pk">庫存量</span><span class="pv ' + (isZero ? 'c-up' : '') + '">' + fmtNum(r.stock) + '</span></div>' +
+        '<div class="pm-cell"><span class="pk">在途量</span><span class="pv c-amber">' + fmtNum(r.transit) + '</span></div>' +
+        '<div class="pm-cell"><span class="pk">週銷1</span><span class="pv">' + fmtNum(r.w1) + '</span></div>' +
+        '<div class="pm-cell"><span class="pk">週銷2</span><span class="pv">' + fmtNum(r.w2) + '</span></div>' +
+        '<div class="pm-cell"><span class="pk">週銷3</span><span class="pv">' + fmtNum(r.w3) + '</span></div>' +
+        '<div class="pm-cell"><span class="pk">週銷4</span><span class="pv">' + fmtNum(r.w4) + '</span></div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  document.getElementById("itemCardsList").innerHTML = html ||
+    '<div style="text-align:center;padding:30px;color:var(--text-dim);background:var(--bg-panel);border-radius:10px;">沒有符合條件的單品資料</div>';
+}
+
+function loadDataFromFile(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var text = e.target.result || "";
+      var jsonStr = text.replace(/^\s*window\.BI_PRELOADED_DATA\s*=\s*/, "").replace(/;\s*$/, "");
+      RAW = JSON.parse(jsonStr);
+      if (RAW && RAW.dailyData) {
+        bootDashboard();
+      } else {
+        alert("檔案格式不正確，請選擇 BI.py 產出的 data.js");
+      }
+    } catch (err) {
+      alert("讀取 data.js 失敗：" + err.message);
+    }
+  };
+  reader.readAsText(file, "UTF-8");
+}
+
+function bootDashboard() {
+  document.getElementById("app").style.display = "block";
+  document.getElementById("mobileLoaderBox").style.display = "none";
+  document.getElementById("storeBadge").innerText = "店號：" + (RAW.storeId || "0159");
+  ALL_DATES = Object.keys(RAW.dailyData).sort();
+
+  if (!ALL_DATES.length) {
+    document.getElementById("periodSummary").innerText = "data.js 內沒有任何日期資料。";
+    return;
+  }
+
+  var latest = ALL_DATES[ALL_DATES.length - 1];
+  var earliest = ALL_DATES[0];
+  document.getElementById("dataRangeInfo").innerText =
+    "有效銷售日庫存：" + ALL_DATES.length + " 天（" + earliest + " ～ " + latest + "）";
+
+  var sel = document.getElementById("dateSelect");
+  sel.innerHTML = "";
+  for (var i = ALL_DATES.length - 1; i >= 0; i--) {
+    var opt = document.createElement("option");
+    opt.value = ALL_DATES[i];
+    opt.text = ALL_DATES[i] + (i === ALL_DATES.length - 1 ? " (最新)" : "");
+    sel.appendChild(opt);
+  }
+
+  document.getElementById("customStart").value = earliest;
+  document.getElementById("customEnd").value = latest;
+
+  renderCurrentLevel();
+}
+
+(function init() {
+  if (!RAW || !RAW.dailyData) {
+    document.getElementById("app").style.display = "none";
+    document.getElementById("mobileLoaderBox").style.display = "block";
+    return;
+  }
+  bootDashboard();
+})();
+</script>
+</body>
+</html>
