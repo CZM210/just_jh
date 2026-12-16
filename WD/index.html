@@ -3,85 +3,181 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>全國寵物市場 × 寵物公園多維度戰情室</title>
+  <title>寵物公園｜多維度市場 × 巡店導航 × Memo戰情室</title>
   <script src="pet_data.js"></script>
   <style>
     :root { --bg:#0b1120; --card:#1e293b; --border:#334155; --text:#f8fafc; --sub:#94a3b8; --accent:#38bdf8; --green:#10b981; --yellow:#f59e0b; --red:#ef4444; }
     * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-    body { background:var(--bg); color:var(--text); padding:14px; padding-bottom:60px; max-width:1100px; margin:0 auto; }
-    .header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:14px; }
-    .header h1 { font-size:1.15rem; color:var(--accent); }
-    .sub { font-size:0.74rem; color:var(--sub); margin-top:3px; }
-    .mode-bar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
-    .mode-btn { background:var(--card); border:1px solid var(--border); color:var(--sub); padding:10px; border-radius:10px; font-size:0.82rem; font-weight:700; cursor:pointer; text-align:center; transition:0.2s; }
+    body { background:var(--bg); color:var(--text); padding:12px; padding-bottom:75px; max-width:1100px; margin:0 auto; }
+    .header { border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px; }
+    .header h1 { font-size:1.1rem; color:var(--accent); }
+    .sub { font-size:0.72rem; color:var(--sub); margin-top:2px; }
+
+    /* 頂部三大主分頁導覽列 */
+    .nav-tabs { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:12px; position:sticky; top:0; background:var(--bg); padding:6px 0; z-index:20; }
+    .nav-btn { background:var(--card); border:1px solid var(--border); color:var(--sub); padding:10px 6px; border-radius:10px; font-size:0.82rem; font-weight:700; cursor:pointer; text-align:center; transition:0.15s; }
+    .nav-btn.active { background:var(--accent); color:#0f172a; border-color:var(--accent); }
+    .page { display:none; }
+    .page.active { display:block; }
+
+    /* 共用元件 */
+    .mode-bar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+    .mode-btn { background:var(--card); border:1px solid var(--border); color:var(--sub); padding:9px; border-radius:10px; font-size:0.8rem; font-weight:700; cursor:pointer; text-align:center; }
     .mode-btn.active { background:rgba(56,189,248,0.15); border-color:var(--accent); color:var(--accent); }
-    .filter-box { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-    select, input { background:#0f172a; border:1px solid var(--border); color:var(--text); padding:7px 10px; border-radius:8px; font-size:0.82rem; flex:1; min-width:130px; }
-    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:14px; }
+    .filter-box { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    select, input, textarea { background:#0f172a; border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:8px; font-size:0.82rem; width:100%; }
+    .filter-box select, .filter-box input { flex:1; min-width:130px; width:auto; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:12px; }
     .kpi { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px; }
     .kpi span { font-size:0.7rem; color:var(--sub); display:block; }
-    .kpi b { font-size:1.15rem; margin-top:3px; display:block; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:13px; margin-bottom:10px; }
-    .card-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-weight:700; font-size:0.95rem; }
-    .badge { font-size:0.72rem; padding:3px 8px; border-radius:6px; font-weight:700; }
+    .kpi b { font-size:1.1rem; margin-top:3px; display:block; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px; }
+    .card-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-weight:700; font-size:0.92rem; gap:6px; }
+    .badge { font-size:0.7rem; padding:3px 7px; border-radius:6px; font-weight:700; white-space:nowrap; }
     .b-blue { background:rgba(56,189,248,0.15); color:var(--accent); }
     .b-green { background:rgba(16,185,129,0.15); color:var(--green); }
     .b-red { background:rgba(239,68,68,0.2); color:var(--red); }
     .b-yellow { background:rgba(245,158,11,0.2); color:var(--yellow); }
-    .bar-bg { width:100%; height:8px; background:#0f172a; border-radius:5px; overflow:hidden; margin:8px 0; }
+    .bar-bg { width:100%; height:7px; background:#0f172a; border-radius:5px; overflow:hidden; margin:7px 0; }
     .bar-fill { height:100%; border-radius:5px; }
     .meta { font-size:0.78rem; color:#cbd5e1; line-height:1.55; }
     .store-tags { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
     .s-tag { background:#0f172a; border:1px solid var(--border); color:#e2e8f0; font-size:0.72rem; padding:4px 8px; border-radius:6px; }
     .s-tag.empty { border-color:rgba(239,68,68,0.4); color:var(--red); }
+
+    /* 巡店點與點導航專屬樣式 */
+    .btn-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .btn { border:none; border-radius:8px; padding:7px 10px; font-size:0.78rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; text-decoration:none; }
+    .btn-map { background:rgba(16,185,129,0.2); color:var(--green); border:1px solid rgba(16,185,129,0.4); }
+    .btn-route { background:var(--accent); color:#0f172a; }
+    .btn-memo { background:rgba(245,158,11,0.2); color:var(--yellow); border:1px solid rgba(245,158,11,0.4); }
+    .btn-del { background:rgba(239,68,68,0.2); color:var(--red); padding:4px 8px; font-size:0.72rem; }
+    .waypoint-box { background:#0f172a; border:1px dashed var(--accent); border-radius:10px; padding:10px; margin-bottom:12px; }
+    .wp-list { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+    .wp-chip { background:var(--card); border:1px solid var(--accent); color:var(--text); font-size:0.75rem; padding:4px 8px; border-radius:6px; display:flex; align-items:center; gap:6px; }
+    .chk-row { display:flex; align-items:center; gap:8px; cursor:pointer; }
+    .chk-row input[type="checkbox"] { width:18px; height:18px; accent-color:var(--accent); }
+
+    /* Memo 標籤與紀錄樣式 */
+    .tag-pills { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+    .pill { background:#0f172a; border:1px solid var(--border); color:var(--sub); padding:5px 9px; border-radius:20px; font-size:0.74rem; cursor:pointer; }
+    .pill.sel { background:rgba(56,189,248,0.2); border-color:var(--accent); color:var(--accent); font-weight:700; }
   </style>
 </head>
 <body>
   <div class="header">
-    <div>
-      <h1>🐾 全國寵物市場 × 寵物公園多維度戰情室</h1>
-      <div class="sub">維度切換：全國 ➔ 區域/縣市 ➔ 鄉鎮市區 ｜ 支援 GitHub Pages 外部調用 pet_data.js</div>
+    <h1>🐾 寵物公園｜多維度市場 × 巡店導航 × Memo</h1>
+    <div class="sub">支援 GitHub Pages 外部調用 pet_data.js ｜ 手機單機亦可離線運作</div>
+  </div>
+
+  <!-- 三大功能分頁 -->
+  <div class="nav-tabs">
+    <button class="nav-btn active" id="tab-market" onclick="switchTab('market')">📊 市場維度</button>
+    <button class="nav-btn" id="tab-patrol" onclick="switchTab('patrol')">🗺️ 巡店導航</button>
+    <button class="nav-btn" id="tab-memo" onclick="switchTab('memo')">📝 現場Memo (<span id="memo-cnt">0</span>)</button>
+  </div>
+
+  <!-- ==================== 分頁一：多維度市場分析 ==================== -->
+  <div id="page-market" class="page active">
+    <div class="mode-bar">
+      <div class="mode-btn active" id="m-pets" onclick="setMode('pets')">📊 維度一：寵物數看市場<br><small style="font-weight:400;">全國 ➔ 區域 ➔ 鄉鎮毛孩密度</small></div>
+      <div class="mode-btn" id="m-stores" onclick="setMode('stores')">🏪 維度二：門市反向看鄉鎮<br><small style="font-weight:400;">依寵物公園據點查所在鄉鎮</small></div>
     </div>
+
+    <div class="filter-box">
+      <select id="sel-region" onchange="onRegionChange()">
+        <option value="ALL">🌐 全國總覽 (22縣市)</option>
+        <option value="北部">北部區域</option>
+        <option value="中部" selected>中部區域 (含臺中市)</option>
+        <option value="南部">南部區域</option>
+        <option value="東部">東部區域</option>
+        <option value="離島">離島區域</option>
+      </select>
+      <select id="sel-city" onchange="onCityChange()"></select>
+      <select id="sel-dist" onchange="renderMarket()"></select>
+      <input type="text" id="kw" placeholder="🔍 搜鄉鎮或門市..." oninput="renderMarket()">
+    </div>
+
+    <div class="kpi-grid" id="kpi-box"></div>
+    <div id="list-box"></div>
   </div>
 
-  <!-- 雙視角維度切換 -->
-  <div class="mode-bar">
-    <div class="mode-btn active" id="m-pets" onclick="setMode('pets')">📊 維度一：寵物數看市場<br><small style="font-weight:400;">全國 ➔ 區域 ➔ 鄉鎮毛孩密度</small></div>
-    <div class="mode-btn" id="m-stores" onclick="setMode('stores')">🏪 維度二：門市反向看鄉鎮<br><small style="font-weight:400;">依寵物公園據點查所在鄉鎮量體</small></div>
+  <!-- ==================== 分頁二：點與點巡店 & Google Maps 導航 ==================== -->
+  <div id="page-patrol" class="page">
+    <div class="waypoint-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <b style="font-size:0.88rem; color:var(--accent);">🚗 今日點與點巡店路線規劃</b>
+        <button class="btn btn-del" onclick="clearWaypoints()">清空路線</button>
+      </div>
+      <div class="sub" style="margin-top:4px;">勾選下方要跑的門市，一鍵開啟 Google Maps 多點連貫導航：</div>
+      <div class="wp-list" id="wp-list"></div>
+      <div class="btn-row">
+        <button class="btn btn-route" onclick="openMultiRoute()">🧭 開啟 Google Maps 多點連續導航</button>
+      </div>
+    </div>
+
+    <div class="filter-box">
+      <select id="sel-route" onchange="renderPatrol()">
+        <option value="ALL">📍 全部巡店路線 (16家門市)</option>
+        <option value="北屯北區線">路線一：北屯北區線 (5店)</option>
+        <option value="西屯南屯線">路線二：西屯南屯線 (3店)</option>
+        <option value="大里太平線">路線三：大里太平線 (3店)</option>
+        <option value="山海線巡檢">路線四：山海線巡檢 (5店)</option>
+      </select>
+    </div>
+    <div id="patrol-list"></div>
   </div>
 
-  <!-- 三層級聯動篩選器 -->
-  <div class="filter-box">
-    <select id="sel-region" onchange="onRegionChange()">
-      <option value="ALL">🌐 全國總覽 (22縣市)</option>
-      <option value="北部">北部區域</option>
-      <option value="中部" selected>中部區域 (含臺中市)</option>
-      <option value="南部">南部區域</option>
-      <option value="東部">東部區域</option>
-      <option value="離島">離島區域</option>
-    </select>
-    <select id="sel-city" onchange="onCityChange()"></select>
-    <select id="sel-dist" onchange="render()"></select>
-    <input type="text" id="kw" placeholder="🔍 搜鄉鎮或門市名..." oninput="render()">
-  </div>
+  <!-- ==================== 分頁三：現場巡店 Memo 隨手記 ==================== -->
+  <div id="page-memo" class="page">
+    <div class="card">
+      <div class="card-top"><span>✍️ 新增巡店現場紀錄</span></div>
+      <div style="margin-bottom:8px;">
+        <select id="memo-store"></select>
+      </div>
+      <div class="tag-pills" id="memo-tags">
+        <span class="pill sel" onclick="togglePill(this)">📦 缺貨/庫存異常</span>
+        <span class="pill" onclick="togglePill(this)">✂️ 美容預約/人力</span>
+        <span class="pill" onclick="togglePill(this)">💬 客訴/評價處理</span>
+        <span class="pill" onclick="togglePill(this)">🧹 陳列/環境清潔</span>
+        <span class="pill" onclick="togglePill(this)">🔥 競品動態/商圈</span>
+      </div>
+      <textarea id="memo-text" rows="3" placeholder="輸入現場觀察、待辦事項或交辦店長改善內容..."></textarea>
+      <div class="btn-row" style="justify-content:space-between; margin-top:10px;">
+        <button class="btn btn-route" onclick="saveMemo()">💾 儲存紀錄</button>
+        <button class="btn btn-map" onclick="copyAllMemos()">📋 一鍵複製全部回報</button>
+      </div>
+    </div>
 
-  <div class="kpi-grid" id="kpi-box"></div>
-  <div id="list-box"></div>
+    <div id="memo-history"></div>
+  </div>
 
   <script>
-    const EMBEDDED_DATA = {"title": "全國寵物市場 × 寵物公園多維度戰情室", "updated": "2026-12", "national": {"dogs": 1427859, "cats": 1309264, "totalPets": 2737123, "households": 975271, "totalStores": 124}, "cities": [{"city": "臺中市", "region": "中部", "pets": 378846, "households": 130891, "stores": 16, "districts": [{"name": "北屯區", "pets": 58420, "households": 21200, "stores": ["台中北屯店 (北屯路279-2號)", "北屯軍功店 (軍功路二段167號)", "北屯太原店 (太原路三段771號)"], "note": "主力大本營，單店服務毛孩約1.9萬隻"}, {"name": "西屯區", "pets": 46210, "households": 17800, "stores": ["台中西屯店 (大隆路140號)", "逢甲店 (福星路556號)"], "note": "高客單戰區，逢甲店營業至03:00"}, {"name": "大里區", "pets": 33400, "households": 10900, "stores": ["台中大里店 (國光路二段409號)", "大里成功店 (成功路498號)"], "note": "屯區主力，可承接南區外溢客源"}, {"name": "太平區", "pets": 31900, "households": 10200, "stores": ["台中太平店 (樹孝路8之4號)"], "note": "單店覆蓋逾3萬毛孩，可承接東區客源"}, {"name": "南屯區", "pets": 31200, "households": 11500, "stores": ["一心店旗艦 (公益路二段169號)"], "note": "台中最大旗艦據點，營業至04:00"}, {"name": "北區", "pets": 26850, "households": 10500, "stores": ["漢口店 (漢口路四段297號)", "台中陝西店 (陝西路46號)"], "note": "鄰近北區寵物兔公園，小寵利基強"}, {"name": "豐原區", "pets": 25600, "households": 8800, "stores": ["台中豐原店 (圓環東路460號)"], "note": "山線核心門市，輻射周邊鄉鎮"}, {"name": "南區", "pets": 19800, "households": 7200, "stores": [], "note": "🔥 零門市藍海！高密度住宅＋興大康橋生活圈"}, {"name": "潭子區", "pets": 19200, "households": 6600, "stores": [], "note": "🔥 零門市延伸腹地！緊鄰北屯機捷特區"}, {"name": "東區", "pets": 18700, "households": 6800, "stores": [], "note": "🔥 零門市藍海！鄰近泉源寵物公園與LaLaport"}, {"name": "沙鹿區", "pets": 16400, "households": 5400, "stores": ["台中沙鹿店 (中正街71號)"], "note": "海線樞紐門市"}, {"name": "大雅區", "pets": 15800, "households": 5200, "stores": ["台中大雅店 (中清路三段1103號)"], "note": "中科通勤剛需商圈"}, {"name": "清水區", "pets": 13200, "households": 4300, "stores": ["台中清水店 (中華路465號)"], "note": "鄰近清水寵物運動公園"}, {"name": "梧棲區", "pets": 11300, "households": 3800, "stores": ["台中梧棲店 (文化路二段258號)"], "note": "市鎮重劃區年輕養貓戶快速增加"}]}, {"city": "新北市", "region": "北部", "pets": 359948, "households": 147599, "stores": 38, "districts": [{"name": "板橋區", "pets": 48500, "households": 20100, "stores": ["板橋文化店", "板橋中正店", "板橋中山店", "板橋重慶店"], "note": "新北人口與毛孩第一大區"}, {"name": "三重區", "pets": 36200, "households": 15400, "stores": ["三重重新店", "三重正義店", "三重集美店"], "note": "高密度住宅剛需"}, {"name": "中和區", "pets": 38900, "households": 16200, "stores": ["中和景平店", "中和連城店", "中和員山店"], "note": "雙和核心消費區"}, {"name": "新莊區", "pets": 37400, "households": 15100, "stores": ["新莊中正店", "新莊幸福店", "新莊輔大店"], "note": "副都心與舊市區雙軌需求"}, {"name": "淡水區", "pets": 24800, "households": 10300, "stores": ["淡水淡金店", "淡水中山店"], "note": "淡海新市鎮年輕養貓族密集"}]}, {"city": "高雄市", "region": "南部", "pets": 353067, "households": 112050, "stores": 15, "districts": [{"name": "三民區", "pets": 44200, "households": 14500, "stores": ["高雄建工店", "高雄鼎山店"], "note": "高雄人口核心大區"}, {"name": "鳳山區", "pets": 46800, "households": 14900, "stores": ["鳳山青年店", "鳳山五甲店"], "note": "高雄毛孩數量第一區"}, {"name": "左營區", "pets": 31500, "households": 11200, "stores": ["左營自由店", "左營博愛店"], "note": "高鐵商圈高客單主力"}, {"name": "鼓山區", "pets": 22400, "households": 8300, "stores": ["鼓山明誠店"], "note": "農十六、美術館高階美容需求強"}]}, {"city": "桃園市", "region": "北部", "pets": 293696, "households": 112853, "stores": 19, "districts": [{"name": "桃園區", "pets": 64500, "households": 25200, "stores": ["桃園中正店", "桃園大興店", "桃園中山店", "桃園經國店"], "note": "藝文特區與重劃區消費力強"}, {"name": "中壢區", "pets": 59800, "households": 22900, "stores": ["中壢環北店", "中壢健行店", "中壢內壢店"], "note": "青埔高鐵特區養貓成長極快"}, {"name": "平鎮區", "pets": 29400, "households": 10800, "stores": ["平鎮環南店"], "note": "單店覆蓋率高"}, {"name": "八德區", "pets": 27600, "households": 10400, "stores": ["八德介壽店"], "note": "擴大重劃區年輕家庭多"}]}, {"city": "臺北市", "region": "北部", "pets": 250289, "households": 109844, "stores": 24, "districts": [{"name": "大安區", "pets": 26800, "households": 12400, "stores": ["大安信義店", "大安和平店", "師大店"], "note": "全台單隻美容與高階保健客單最高"}, {"name": "內湖區", "pets": 29500, "households": 12800, "stores": ["內湖成功店", "內湖康寧店"], "note": "科技園區家庭＋狗狗運動公園周邊"}, {"name": "士林區", "pets": 27400, "households": 11900, "stores": ["士林文林店", "天母忠誠店"], "note": "天母高消費力精緻養寵圈"}, {"name": "中山區", "pets": 24900, "households": 11500, "stores": ["中山民權店", "中山農安店"], "note": "都會小宅養貓比例極高"}]}, {"city": "臺南市", "region": "南部", "pets": 214794, "households": 64831, "stores": 8, "districts": [{"name": "永康區", "pets": 34200, "households": 10800, "stores": ["永康中華店", "永康中正店"], "note": "臺南毛孩數第一大區"}, {"name": "東區", "pets": 26500, "households": 8900, "stores": ["台南崇學店", "台南中華東店"], "note": "高消費文教住宅區"}, {"name": "安南區", "pets": 28900, "households": 8400, "stores": ["安南海佃店"], "note": "單店覆蓋近3萬隻毛孩，具擴點空間"}]}], "otherCities": [{"city": "彰化縣", "region": "中部", "pets": 135420, "households": 43945, "stores": 2}, {"city": "屏東縣", "region": "南部", "pets": 95822, "households": 29423, "stores": 1}, {"city": "雲林縣", "region": "中部", "pets": 82549, "households": 27789, "stores": 0}, {"city": "南投縣", "region": "中部", "pets": 80313, "households": 21047, "stores": 0}, {"city": "苗栗縣", "region": "中部", "pets": 68924, "households": 23837, "stores": 1}, {"city": "花蓮縣", "region": "東部", "pets": 68875, "households": 22840, "stores": 0}, {"city": "嘉義縣", "region": "南部", "pets": 60930, "households": 18619, "stores": 0}, {"city": "新竹縣", "region": "北部", "pets": 60744, "households": 20807, "stores": 2}, {"city": "宜蘭縣", "region": "東部", "pets": 52684, "households": 19598, "stores": 1}, {"city": "臺東縣", "region": "東部", "pets": 46113, "households": 16890, "stores": 0}, {"city": "新竹市", "region": "北部", "pets": 40657, "households": 15723, "stores": 2}, {"city": "基隆市", "region": "北部", "pets": 36792, "households": 15215, "stores": 1}, {"city": "嘉義市", "region": "南部", "pets": 31941, "households": 11265, "stores": 1}, {"city": "金門縣", "region": "離島", "pets": 11867, "households": 4812, "stores": 0}, {"city": "澎湖縣", "region": "離島", "pets": 11513, "households": 4860, "stores": 0}, {"city": "連江縣", "region": "離島", "pets": 1339, "households": 533, "stores": 0}]};
+    const EMBEDDED_DATA = {"title": "寵物公園｜多維度市場 × 巡店導航 × 現場Memo戰情室", "updated": "2026-12", "national": {"dogs": 1427859, "cats": 1309264, "totalPets": 2737123, "households": 975271, "totalStores": 124}, "cities": [{"city": "臺中市", "region": "中部", "pets": 378846, "households": 130891, "stores": 16, "districts": [{"name": "北屯區", "pets": 58420, "households": 21200, "stores": ["台中北屯店 (北屯路279-2號)", "北屯軍功店 (軍功路二段167號)", "北屯太原店 (太原路三段771號)"], "note": "主力大本營，單店服務毛孩約1.9萬隻"}, {"name": "西屯區", "pets": 46210, "households": 17800, "stores": ["台中西屯店 (大隆路140號)", "逢甲店 (福星路556號)"], "note": "高客單戰區，逢甲店營業至03:00"}, {"name": "大里區", "pets": 33400, "households": 10900, "stores": ["台中大里店 (國光路二段409號)", "大里成功店 (成功路498號)"], "note": "屯區主力，可承接南區外溢客源"}, {"name": "太平區", "pets": 31900, "households": 10200, "stores": ["台中太平店 (樹孝路8之4號)"], "note": "單店覆蓋逾3萬毛孩，可承接東區客源"}, {"name": "南屯區", "pets": 31200, "households": 11500, "stores": ["一心店旗艦 (公益路二段169號)"], "note": "台中最大旗艦據點，營業至04:00"}, {"name": "北區", "pets": 26850, "households": 10500, "stores": ["漢口店 (漢口路四段297號)", "台中陝西店 (陝西路46號)"], "note": "鄰近北區寵物兔公園，小寵利基強"}, {"name": "豐原區", "pets": 25600, "households": 8800, "stores": ["台中豐原店 (圓環東路460號)"], "note": "山線核心門市，輻射周邊鄉鎮"}, {"name": "南區", "pets": 19800, "households": 7200, "stores": [], "note": "🔥 零門市藍海！高密度住宅＋興大康橋生活圈"}, {"name": "潭子區", "pets": 19200, "households": 6600, "stores": [], "note": "🔥 零門市延伸腹地！緊鄰北屯機捷特區"}, {"name": "東區", "pets": 18700, "households": 6800, "stores": [], "note": "🔥 零門市藍海！鄰近泉源寵物公園與LaLaport"}, {"name": "沙鹿區", "pets": 16400, "households": 5400, "stores": ["台中沙鹿店 (中正街71號)"], "note": "海線樞紐門市"}, {"name": "大雅區", "pets": 15800, "households": 5200, "stores": ["台中大雅店 (中清路三段1103號)"], "note": "中科通勤剛需商圈"}, {"name": "清水區", "pets": 13200, "households": 4300, "stores": ["台中清水店 (中華路465號)"], "note": "鄰近清水寵物運動公園"}, {"name": "梧棲區", "pets": 11300, "households": 3800, "stores": ["台中梧棲店 (文化路二段258號)"], "note": "市鎮重劃區年輕養貓戶快速增加"}]}, {"city": "新北市", "region": "北部", "pets": 359948, "households": 147599, "stores": 38, "districts": [{"name": "板橋區", "pets": 48500, "households": 20100, "stores": ["板橋文化店", "板橋中正店", "板橋中山店", "板橋重慶店"], "note": "新北人口與毛孩第一大區"}, {"name": "三重區", "pets": 36200, "households": 15400, "stores": ["三重重新店", "三重正義店", "三重集美店"], "note": "高密度住宅剛需"}, {"name": "中和區", "pets": 38900, "households": 16200, "stores": ["中和景平店", "中和連城店", "中和員山店"], "note": "雙和核心消費區"}, {"name": "新莊區", "pets": 37400, "households": 15100, "stores": ["新莊中正店", "新莊幸福店", "新莊輔大店"], "note": "副都心與舊市區雙軌需求"}, {"name": "淡水區", "pets": 24800, "households": 10300, "stores": ["淡水淡金店", "淡水中山店"], "note": "淡海新市鎮年輕養貓族密集"}]}, {"city": "高雄市", "region": "南部", "pets": 353067, "households": 112050, "stores": 15, "districts": [{"name": "三民區", "pets": 44200, "households": 14500, "stores": ["高雄建工店", "高雄鼎山店"], "note": "高雄人口核心大區"}, {"name": "鳳山區", "pets": 46800, "households": 14900, "stores": ["鳳山青年店", "鳳山五甲店"], "note": "高雄毛孩數量第一區"}, {"name": "左營區", "pets": 31500, "households": 11200, "stores": ["左營自由店", "左營博愛店"], "note": "高鐵商圈高客單主力"}, {"name": "鼓山區", "pets": 22400, "households": 8300, "stores": ["鼓山明誠店"], "note": "農十六、美術館高階美容需求強"}]}, {"city": "桃園市", "region": "北部", "pets": 293696, "households": 112853, "stores": 19, "districts": [{"name": "桃園區", "pets": 64500, "households": 25200, "stores": ["桃園中正店", "桃園大興店", "桃園中山店", "桃園經國店"], "note": "藝文特區與重劃區消費力強"}, {"name": "中壢區", "pets": 59800, "households": 22900, "stores": ["中壢環北店", "中壢健行店", "中壢內壢店"], "note": "青埔高鐵特區養貓成長極快"}, {"name": "平鎮區", "pets": 29400, "households": 10800, "stores": ["平鎮環南店"], "note": "單店覆蓋率高"}, {"name": "八德區", "pets": 27600, "households": 10400, "stores": ["八德介壽店"], "note": "擴大重劃區年輕家庭多"}]}, {"city": "臺北市", "region": "北部", "pets": 250289, "households": 109844, "stores": 24, "districts": [{"name": "大安區", "pets": 26800, "households": 12400, "stores": ["大安信義店", "大安和平店", "師大店"], "note": "全台單隻美容與高階保健客單最高"}, {"name": "內湖區", "pets": 29500, "households": 12800, "stores": ["內湖成功店", "內湖康寧店"], "note": "科技園區家庭＋狗狗運動公園周邊"}, {"name": "士林區", "pets": 27400, "households": 11900, "stores": ["士林文林店", "天母忠誠店"], "note": "天母高消費力精緻養寵圈"}, {"name": "中山區", "pets": 24900, "households": 11500, "stores": ["中山民權店", "中山農安店"], "note": "都會小宅養貓比例極高"}]}, {"city": "臺南市", "region": "南部", "pets": 214794, "households": 64831, "stores": 8, "districts": [{"name": "永康區", "pets": 34200, "households": 10800, "stores": ["永康中華店", "永康中正店"], "note": "臺南毛孩數第一大區"}, {"name": "東區", "pets": 26500, "households": 8900, "stores": ["台南崇學店", "台南中華東店"], "note": "高消費文教住宅區"}, {"name": "安南區", "pets": 28900, "households": 8400, "stores": ["安南海佃店"], "note": "單店覆蓋近3萬隻毛孩，具擴點空間"}]}], "otherCities": [{"city": "彰化縣", "region": "中部", "pets": 135420, "households": 43945, "stores": 2}, {"city": "屏東縣", "region": "南部", "pets": 95822, "households": 29423, "stores": 1}, {"city": "雲林縣", "region": "中部", "pets": 82549, "households": 27789, "stores": 0}, {"city": "南投縣", "region": "中部", "pets": 80313, "households": 21047, "stores": 0}, {"city": "苗栗縣", "region": "中部", "pets": 68924, "households": 23837, "stores": 1}, {"city": "花蓮縣", "region": "東部", "pets": 68875, "households": 22840, "stores": 0}, {"city": "嘉義縣", "region": "南部", "pets": 60930, "households": 18619, "stores": 0}, {"city": "新竹縣", "region": "北部", "pets": 60744, "households": 20807, "stores": 2}, {"city": "宜蘭縣", "region": "東部", "pets": 52684, "households": 19598, "stores": 1}, {"city": "臺東縣", "region": "東部", "pets": 46113, "households": 16890, "stores": 0}, {"city": "新竹市", "region": "北部", "pets": 40657, "households": 15723, "stores": 2}, {"city": "基隆市", "region": "北部", "pets": 36792, "households": 15215, "stores": 1}, {"city": "嘉義市", "region": "南部", "pets": 31941, "households": 11265, "stores": 1}, {"city": "金門縣", "region": "離島", "pets": 11867, "households": 4812, "stores": 0}, {"city": "澎湖縣", "region": "離島", "pets": 11513, "households": 4860, "stores": 0}, {"city": "連江縣", "region": "離島", "pets": 1339, "households": 533, "stores": 0}], "patrolStores": [{"id": "TC01", "route": "北屯北區線", "dist": "北屯區", "name": "台中北屯店", "addr": "台中市北屯區北屯路279-2號", "check": "主力老店，查高周轉糧草庫存與動線"}, {"id": "TC02", "route": "北屯北區線", "dist": "北屯區", "name": "北屯軍功店", "addr": "台中市北屯區軍功路二段167號", "check": "社區型門市，盯會員回購與美容滿載率"}, {"id": "TC03", "route": "北屯北區線", "dist": "北屯區", "name": "北屯太原店", "addr": "台中市北屯區太原路三段771號", "check": "鄰近重劃區，查新客首購與貓砂陳列"}, {"id": "TC04", "route": "北屯北區線", "dist": "北區", "name": "漢口店", "addr": "台中市北區漢口路四段297號", "check": "鄰近北區兔公園，查小寵用品齊全度"}, {"id": "TC05", "route": "北屯北區線", "dist": "北區", "name": "台中陝西店", "addr": "台中市北區陝西路46號", "check": "查小寵美容（剪指甲）預約與評價維護"}, {"id": "TC06", "route": "西屯南屯線", "dist": "南屯區", "name": "一心店（旗艦）", "addr": "台中市南屯區公益路二段169號", "check": "營業至04:00，查晚班人效、住宿安親紀錄"}, {"id": "TC07", "route": "西屯南屯線", "dist": "西屯區", "name": "台中西屯店", "addr": "台中市西屯區大隆路140號", "check": "精明商圈，查高單價保健品與處方糧"}, {"id": "TC08", "route": "西屯南屯線", "dist": "西屯區", "name": "逢甲店", "addr": "台中市西屯區福星路556號", "check": "營業至03:00，查商圈夜貓族即時補貨"}, {"id": "TC09", "route": "大里太平線", "dist": "大里區", "name": "台中大里店", "addr": "台中市大里區國光路二段409號", "check": "主幹道大店，查大包裝飼料堆頭與效期"}, {"id": "TC10", "route": "大里太平線", "dist": "大里區", "name": "大里成功店", "addr": "台中市大里區成功路498號", "check": "貼近南區真空帶，觀察南區外溢客源"}, {"id": "TC11", "route": "大里太平線", "dist": "太平區", "name": "台中太平店", "addr": "台中市太平區樹孝路8之4號", "check": "貼近東區真空帶，觀察東區導流表現"}, {"id": "TC12", "route": "山海線巡檢", "dist": "豐原區", "name": "台中豐原店", "addr": "台中市豐原區圓環東路460號", "check": "山線核心，順道觀察潭子區外溢需求"}, {"id": "TC13", "route": "山海線巡檢", "dist": "大雅區", "name": "台中大雅店", "addr": "台中市大雅區中清路三段1103號", "check": "中科通勤動線，查下班尖峰結帳人力"}, {"id": "TC14", "route": "山海線巡檢", "dist": "沙鹿區", "name": "台中沙鹿店", "addr": "台中市沙鹿區中正街71號", "check": "海線樞紐，查美容室清潔與備料庫存"}, {"id": "TC15", "route": "山海線巡檢", "dist": "清水區", "name": "台中清水店", "addr": "台中市清水區中華路465號", "check": "鄰近清水寵物公園，查假日人流備貨"}, {"id": "TC16", "route": "山海線巡檢", "dist": "梧棲區", "name": "台中梧棲店", "addr": "台中市梧棲區文化路二段258號", "check": "市鎮重劃區新大樓多，主打幼貓全套用品"}]};
     const DATA = window.PET_BI_DATA || EMBEDDED_DATA;
     let viewMode = "pets";
+    let selectedWaypoints = ["TC01", "TC04", "TC06"]; // 預設示範三點連線
+    let memos = JSON.parse(localStorage.getItem("petpark_memos") || "[]");
 
+    // 分頁切換
+    function switchTab(tab) {
+      ["market", "patrol", "memo"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+        document.getElementById("page-" + t).classList.toggle("active", t === tab);
+      });
+      if (tab === "patrol") renderPatrol();
+      if (tab === "memo") renderMemos();
+    }
+
+    // ================= 分頁一：市場維度邏輯 =================
     function setMode(m) {
       viewMode = m;
       document.getElementById("m-pets").classList.toggle("active", m === "pets");
       document.getElementById("m-stores").classList.toggle("active", m === "stores");
-      render();
+      renderMarket();
     }
 
     function getAllCities() {
-      const detailMap = new Map(DATA.cities.map(c => [c.city, c]));
       const others = DATA.otherCities.map(o => ({ ...o, districts: [] }));
       return [...DATA.cities, ...others];
     }
@@ -107,16 +203,15 @@
         distSel.style.display = "none";
         distSel.innerHTML = `<option value="ALL">全部</option>`;
       }
-      render();
+      renderMarket();
     }
 
-    function render() {
+    function renderMarket() {
       const reg = document.getElementById("sel-region").value;
       const cityVal = document.getElementById("sel-city").value;
       const distVal = document.getElementById("sel-dist").value;
       const kw = document.getElementById("kw").value.trim().toLowerCase();
 
-      // 1. 鄉鎮層級檢視
       const targetCity = DATA.cities.find(c => c.city === cityVal);
       if (targetCity && targetCity.districts.length) {
         let dists = targetCity.districts.filter(d => distVal === "ALL" || d.name === distVal);
@@ -134,34 +229,38 @@
         `;
 
         if (viewMode === "stores") {
-          // 維度二：以「寵物公園店家」為主體，反向看所在鄉鎮的毛孩量體
           const storeRows = [];
           dists.forEach(d => {
             d.stores.forEach(st => storeRows.push({ store: st, dist: d.name, pets: d.pets, households: d.households, peerCount: d.stores.length, note: d.note }));
           });
           if (!storeRows.length) {
-            document.getElementById("list-box").innerHTML = `<div class="card"><div class="card-top"><span>⚠️ 此篩選範圍內尚無寵物公園門市</span><span class="badge b-red">零門市真空帶</span></div><div class="meta">該區共有 <b>${sumPets.toLocaleString()}</b> 隻登記犬貓，屬於尚未設點之空白市場，建議由鄰近行政區門市進行外送與會員導流。</div></div>`;
+            document.getElementById("list-box").innerHTML = `<div class="card"><div class="card-top"><span>⚠️ 此範圍尚無寵物公園門市</span><span class="badge b-red">零門市真空帶</span></div><div class="meta">該區共有 <b>${sumPets.toLocaleString()}</b> 隻登記犬貓，屬於尚未設點之空白市場，建議由鄰近行政區門市進行外送與會員導流。</div></div>`;
             return;
           }
-          document.getElementById("list-box").innerHTML = storeRows.map(r => `
+          document.getElementById("list-box").innerHTML = storeRows.map(r => {
+            const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("寵物公園 " + r.store)}`;
+            return `
             <div class="card">
               <div class="card-top">
                 <span>🏪 ${r.store}</span>
-                <span class="badge b-green">所在【${r.dist}】${r.pets.toLocaleString()} 隻毛孩</span>
+                <span class="badge b-green">所在【${r.dist}】${r.pets.toLocaleString()} 隻</span>
               </div>
               <div class="meta">
-                所在行政區登記戶數：<b>${r.households.toLocaleString()}</b> 戶 ｜ 同區自家門市共 <b>${r.peerCount}</b> 家（平均每店分攤 <b>${Math.round(r.pets/r.peerCount).toLocaleString()}</b> 隻）<br>
-                📌 商圈特性：${r.note}
+                登記戶數：<b>${r.households.toLocaleString()}</b> 戶 ｜ 同區門市共 <b>${r.peerCount}</b> 家（每店分攤 <b>${Math.round(r.pets/r.peerCount).toLocaleString()}</b> 隻）<br>
+                📌 ${r.note}
               </div>
-            </div>`).join("");
+              <div class="btn-row">
+                <a class="btn btn-map" href="${mapUrl}" target="_blank">📍 Google Maps 定位</a>
+              </div>
+            </div>`;
+          }).join("");
         } else {
-          // 維度一：以「鄉鎮寵物數」為主體，看各區市場機會
           const maxP = Math.max(...dists.map(d => d.pets), 1);
           dists.sort((a, b) => b.pets - a.pets);
           document.getElementById("list-box").innerHTML = dists.map(d => {
             const isBlueOcean = d.stores.length === 0;
             const badgeHtml = isBlueOcean
-              ? `<span class="badge b-red">🔥 0 店（純藍海缺口）</span>`
+              ? `<span class="badge b-red">🔥 0 店（純藍海）</span>`
               : `<span class="badge b-blue">${d.stores.length} 店（每店 ${Math.round(d.pets/d.stores.length).toLocaleString()} 隻）</span>`;
             const storesHtml = d.stores.length
               ? d.stores.map(s => `<span class="s-tag">🏪 ${s}</span>`).join("")
@@ -170,7 +269,7 @@
               <div class="card">
                 <div class="card-top"><span>${cityVal}・${d.name}（${d.pets.toLocaleString()} 隻）</span>${badgeHtml}</div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${(d.pets/maxP)*100}%;background:${isBlueOcean?'var(--red)':'var(--accent)'}"></div></div>
-                <div class="meta">登記戶數：<b>${d.households.toLocaleString()}</b> 戶 ｜ 觀察重點：${d.note}</div>
+                <div class="meta">登記戶數：<b>${d.households.toLocaleString()}</b> 戶 ｜ ${d.note}</div>
                 <div class="store-tags">${storesHtml}</div>
               </div>`;
           }).join("");
@@ -178,7 +277,6 @@
         return;
       }
 
-      // 2. 全國 / 區域 縣市層級檢視
       let cities = getAllCities().filter(c => (reg === "ALL" || c.region === reg) && (cityVal === "ALL" || c.city === cityVal));
       if (kw) cities = cities.filter(c => c.city.toLowerCase().includes(kw));
       cities.sort((a, b) => b.pets - a.pets);
@@ -200,7 +298,7 @@
         return `
           <div class="card" style="cursor:${hasDrill?'pointer':'default'}" onclick="${hasDrill ? `document.getElementById('sel-city').value='${c.city}';onCityChange();` : ''}">
             <div class="card-top">
-              <span>[${c.region}] ${c.city}（${c.pets.toLocaleString()} 隻）${hasDrill?' ▸ 點擊看鄉鎮明細':''}</span>
+              <span>[${c.region}] ${c.city}（${c.pets.toLocaleString()} 隻）${hasDrill?' ▸ 點擊看鄉鎮':''}</span>
               <span class="badge ${c.stores===0?'b-yellow':'b-blue'}">${c.stores} 家門市</span>
             </div>
             <div class="bar-bg"><div class="bar-fill" style="width:${(c.pets/maxC)*100}%;background:var(--accent)"></div></div>
@@ -209,6 +307,145 @@
       }).join("");
     }
 
+    // ================= 分頁二：點與點巡店 & Google Maps 導航 =================
+    function toggleWaypoint(id) {
+      const idx = selectedWaypoints.indexOf(id);
+      if (idx > -1) selectedWaypoints.splice(idx, 1);
+      else selectedWaypoints.push(id);
+      renderPatrol();
+    }
+
+    function clearWaypoints() {
+      selectedWaypoints = [];
+      renderPatrol();
+    }
+
+    function openMultiRoute() {
+      if (selectedWaypoints.length === 0) {
+        alert("請先勾選至少 1 間要巡檢的門市！");
+        return;
+      }
+      const stores = selectedWaypoints.map(id => DATA.patrolStores.find(s => s.id === id)).filter(Boolean);
+      if (stores.length === 1) {
+        window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(stores[0].addr)}`, "_blank");
+        return;
+      }
+      // 多點連貫路線：從目前位置出發，依勾選順序串連中途點至最後一站
+      const dest = encodeURIComponent(stores[stores.length - 1].addr);
+      const wps = stores.slice(0, -1).map(s => encodeURIComponent(s.addr)).join("|");
+      window.open(`https://www.google.com/maps/dir/?api=1&destination=${dest}&waypoints=${wps}&travelmode=driving`, "_blank");
+    }
+
+    function quickMemoForStore(storeName) {
+      switchTab("memo");
+      const sel = document.getElementById("memo-store");
+      for (let i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value.includes(storeName)) {
+          sel.selectedIndex = i;
+          break;
+        }
+      }
+      document.getElementById("memo-text").focus();
+    }
+
+    function renderPatrol() {
+      const wpList = document.getElementById("wp-list");
+      if (!selectedWaypoints.length) {
+        wpList.innerHTML = `<span class="sub">尚未勾選門市（請點擊下方門市左側核取方塊加入路線）</span>`;
+      } else {
+        wpList.innerHTML = selectedWaypoints.map((id, idx) => {
+          const s = DATA.patrolStores.find(x => x.id === id);
+          return s ? `<span class="wp-chip"><b>${idx+1}.</b> ${s.name} <span style="color:var(--red);cursor:pointer;" onclick="toggleWaypoint('${id}')">✕</span></span>` : "";
+        }).join("");
+      }
+
+      const routeFilter = document.getElementById("sel-route").value;
+      const list = DATA.patrolStores.filter(s => routeFilter === "ALL" || s.route === routeFilter);
+      document.getElementById("patrol-list").innerHTML = list.map(s => {
+        const checked = selectedWaypoints.includes(s.id) ? "checked" : "";
+        const singleMapUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.addr)}`;
+        return `
+          <div class="card">
+            <div class="card-top">
+              <label class="chk-row">
+                <input type="checkbox" ${checked} onchange="toggleWaypoint('${s.id}')">
+                <span>${s.dist}｜${s.name}</span>
+              </label>
+              <span class="badge b-blue">${s.route}</span>
+            </div>
+            <div class="meta">📍 ${s.addr}<br>✔ 巡檢重點：${s.check}</div>
+            <div class="btn-row">
+              <a class="btn btn-map" href="${singleMapUrl}" target="_blank">🧭 單店導航</a>
+              <button class="btn btn-memo" onclick="quickMemoForStore('${s.name}')">📝 寫此店 Memo</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    // ================= 分頁三：現場巡店 Memo 隨手記 =================
+    function initMemoSelect() {
+      const sel = document.getElementById("memo-store");
+      sel.innerHTML = DATA.patrolStores.map(s => `<option value="${s.dist}・${s.name}">🏪 ${s.dist}・${s.name}</option>`).join("") +
+        `<option value="空白市場勘查 (東區/南區/潭子)">🔥 空白市場勘查 (東區/南區/潭子)</option>`;
+      document.getElementById("memo-cnt").innerText = memos.length;
+    }
+
+    function togglePill(el) {
+      document.querySelectorAll("#memo-tags .pill").forEach(p => p.classList.remove("sel"));
+      el.classList.add("sel");
+    }
+
+    function saveMemo() {
+      const store = document.getElementById("memo-store").value;
+      const tag = document.querySelector("#memo-tags .pill.sel")?.innerText || "📌 一般紀錄";
+      const text = document.getElementById("memo-text").value.trim();
+      if (!text) {
+        alert("請先輸入巡店 Memo 內容！");
+        return;
+      }
+      const now = new Date();
+      const timeStr = `${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      memos.unshift({ id: Date.now(), time: timeStr, store, tag, text });
+      localStorage.setItem("petpark_memos", JSON.stringify(memos));
+      document.getElementById("memo-text").value = "";
+      renderMemos();
+    }
+
+    function deleteMemo(id) {
+      memos = memos.filter(m => m.id !== id);
+      localStorage.setItem("petpark_memos", JSON.stringify(memos));
+      renderMemos();
+    }
+
+    function copyAllMemos() {
+      if (!memos.length) {
+        alert("目前沒有可複製的紀錄");
+        return;
+      }
+      const txt = "【寵物公園 督導巡店現場紀錄】\n" + memos.map(m => `[${m.time}] ${m.store} (${m.tag})：${m.text}`).join("\n");
+      navigator.clipboard.writeText(txt).then(() => alert("已複製全部巡店 Memo，可直接貼上 LINE 或報告！"));
+    }
+
+    function renderMemos() {
+      document.getElementById("memo-cnt").innerText = memos.length;
+      const box = document.getElementById("memo-history");
+      if (!memos.length) {
+        box.innerHTML = `<div class="card"><div class="meta">尚無現場巡店紀錄，可從上方新增或從「巡店導航」分頁直接點選門市記錄。</div></div>`;
+        return;
+      }
+      box.innerHTML = memos.map(m => `
+        <div class="card">
+          <div class="card-top">
+            <span>${m.store}</span>
+            <button class="btn btn-del" onclick="deleteMemo(${m.id})">刪除</button>
+          </div>
+          <div style="margin-bottom:6px;"><span class="badge b-yellow">${m.tag}</span> <span class="sub" style="margin-left:6px;">${m.time}</span></div>
+          <div class="meta" style="color:#f8fafc; white-space:pre-wrap;">${m.text}</div>
+        </div>
+      `).join("");
+    }
+
+    initMemoSelect();
     onRegionChange();
   </script>
 </body>
