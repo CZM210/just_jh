@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KEBUKE 營運 BI</title>
+  <style>
+    :root {
+      --bg: #0b1120; --card: #1e293b; --card2: #0f172a; --border: #334155;
+      --text: #f8fafc; --sub: #94a3b8; --accent: #38bdf8; --gold: #f59e0b;
+      --green: #10b981; --red: #ef4444; --purple: #a78bfa; --pink: #f472b6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px; padding-bottom: 48px; max-width: 1120px; margin: 0 auto; }
+
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+    .header h1 { font-size: 1.12rem; color: var(--gold); letter-spacing: 0.5px; }
+    .btn-reset { background: transparent; border: 1px solid var(--border); color: var(--sub); padding: 4px 9px; border-radius: 6px; font-size: 0.72rem; cursor: pointer; }
+
+    .nav-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; position: sticky; top: 0; background: var(--bg); padding: 6px 0; z-index: 30; }
+    .nav-btn { background: var(--card); border: 1px solid var(--border); color: var(--sub); padding: 10px 6px; border-radius: 10px; font-weight: 700; font-size: 0.84rem; cursor: pointer; transition: 0.15s; }
+    .nav-btn.active { background: var(--gold); color: #0f172a; border-color: var(--gold); }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .filter-bar { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pill-btn { background: var(--card2); border: 1px solid var(--border); color: var(--sub); padding: 6px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .pill-btn.active { background: rgba(56,189,248,0.2); border-color: var(--accent); color: var(--accent); }
+    .pill-btn.day-active { background: rgba(245,158,11,0.2); border-color: var(--gold); color: var(--gold); }
+    select, input[type="text"] { background: var(--card2); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 11px; }
+    .kpi span { font-size: 0.72rem; color: var(--sub); display: block; }
+    .kpi b { font-size: 1.2rem; margin-top: 3px; display: block; }
+    .kpi .diff { font-size: 0.72rem; margin-top: 3px; font-weight: 700; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+
+    /* 連動圓餅圖區 */
+    .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 6px; }
+    .chart-head b { font-size: 0.88rem; color: var(--accent); }
+    .chart-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+    .pie-wrap { width: 180px; height: 180px; border-radius: 50%; position: relative; flex-shrink: 0; box-shadow: 0 0 20px rgba(0,0,0,0.35); }
+    .pie-hole { position: absolute; inset: 36px; background: var(--card); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; }
+    .pie-hole span { font-size: 0.68rem; color: var(--sub); }
+    .pie-hole b { font-size: 1rem; color: var(--gold); margin-top: 2px; }
+    .pie-hole small { font-size: 0.66rem; color: #cbd5e1; margin-top: 1px; }
+    .legend { display: flex; flex-direction: column; gap: 6px; min-width: 210px; flex: 1; max-width: 380px; }
+    .leg-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; cursor: pointer; padding: 5px 8px; border-radius: 6px; border: 1px solid transparent; }
+    .leg-row:hover { background: var(--card2); border-color: var(--border); }
+    .leg-left { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+    /* 工具列（麵包屑 + 排序 + 搜尋） */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .toolbar-left { display: flex; align-items: center; gap: 8px; }
+    .toolbar-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .back-btn { background: var(--card); border: 1px solid var(--accent); color: var(--accent); padding: 5px 11px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .sort-btn { background: var(--card2); border: 1px solid var(--border); color: var(--sub); padding: 5px 9px; border-radius: 7px; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
+    .sort-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(245,158,11,0.12); }
+
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; }
+    .cat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; cursor: pointer; transition: 0.15s; }
+    .cat-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .cat-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 0.96rem; margin-bottom: 6px; }
+    .badge { font-size: 0.7rem; padding: 2px 7px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+    .b-green { background: rgba(16,185,129,0.2); color: var(--green); }
+    .b-red { background: rgba(239,68,68,0.2); color: var(--red); }
+    .b-gold { background: rgba(245,158,11,0.2); color: var(--gold); }
+
+    .bar-bg { width: 100%; height: 6px; background: var(--card2); border-radius: 4px; overflow: hidden; margin: 7px 0; }
+    .bar-fill { height: 100%; border-radius: 4px; }
+    .meta { font-size: 0.76rem; color: #cbd5e1; line-height: 1.55; }
+
+    .item-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 10px; }
+    .item-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .item-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 0.94rem; gap: 6px; }
+    .ing-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .ing-tag { background: var(--card2); border: 1px solid var(--border); color: var(--sub); font-size: 0.68rem; padding: 2px 6px; border-radius: 4px; }
+    .item-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--card2); padding: 8px; border-radius: 8px; font-size: 0.74rem; margin-top: 2px; }
+    .item-stats b { font-size: 0.86rem; display: block; color: var(--text); }
+
+    /* 原物料控管卡片 */
+    .mat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+    .mat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; }
+    .mat-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 0.94rem; margin-bottom: 8px; }
+    .mat-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; background: var(--card2); padding: 9px; border-radius: 8px; font-size: 0.74rem; }
+    .mat-stats b { display: block; font-size: 0.92rem; margin-top: 2px; }
+    .waste-high { color: var(--red); }
+    .waste-ok { color: var(--green); }
+
+    /* 原料換算表單 */
+    .bom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .bom-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .bom-box h4 { font-size: 0.86rem; color: var(--accent); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .inp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 0.78rem; color: #cbd5e1; }
+    .inp-row input { width: 88px; background: var(--card2); border: 1px solid var(--border); color: #fff; padding: 4px 6px; border-radius: 6px; text-align: right; font-weight: 700; font-size: 0.82rem; }
+    .calc-res { border-top: 1px dashed var(--border); margin-top: 8px; padding-top: 7px; font-size: 0.76rem; color: var(--green); font-weight: 700; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>KEBUKE 營運 BI</h1>
+    <button class="btn-reset" onclick="resetBOM()">↺ 重設</button>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="nav-btn active" id="tab-bi" onclick="switchTab('bi')">業績戰情</button>
+    <button class="nav-btn" id="tab-mat" onclick="switchTab('mat')">原物料控管</button>
+    <button class="nav-btn" id="tab-bom" onclick="switchTab('bom')">原料換算</button>
+  </div>
+
+  <div class="filter-bar" id="shared-filter">
+    <div class="filter-group">
+      <button class="pill-btn active" data-time="ALL" onclick="setTime('ALL', this)">全天</button>
+      <button class="pill-btn" data-time="AM" onclick="setTime('AM', this)">10-14</button>
+      <button class="pill-btn" data-time="PM" onclick="setTime('PM', this)">14-18</button>
+      <button class="pill-btn" data-time="NT" onclick="setTime('NT', this)">18-22</button>
+    </div>
+    <div class="filter-group">
+      <button class="pill-btn day-active" id="btn-weekday" onclick="setDayType('weekday')">平日</button>
+      <button class="pill-btn" id="btn-weekend" onclick="setDayType('weekend')">假日</button>
+    </div>
+    <div class="filter-group" style="margin-left:auto;">
+      <select id="sel-store" onchange="renderAll()">
+        <option value="ALL">全區合計 (3店)</option>
+        <option value="beitun">北屯店</option>
+        <option value="yizhong">一中店</option>
+        <option value="fengjia">逢甲店</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="page-bi" class="page active">
+    <div class="kpi-grid" id="kpi-box"></div>
+    <div class="chart-card" id="pie-area"></div>
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button class="back-btn" id="btn-back" style="display:none;" onclick="selectedCat=null;searchKw='';document.getElementById('kw').value='';renderAll()">← 返回分類</button>
+        <b id="view-title" style="font-size:0.92rem;color:var(--gold);">分類總覽</b>
+      </div>
+      <div class="toolbar-right">
+        <input type="text" id="kw" placeholder="搜尋品項..." style="width:120px;" oninput="searchKw=this.value.trim().toLowerCase();renderAll()">
+        <button class="sort-btn active" id="sort-rev" onclick="setSort('rev')">業績排序</button>
+        <button class="sort-btn" id="sort-cups" onclick="setSort('cups')">杯數排序</button>
+        <button class="sort-btn" id="sort-diff" onclick="setSort('diff')">差額排序</button>
+      </div>
+    </div>
+    <div id="content-area"></div>
+  </div>
+
+  <div id="page-mat" class="page">
+    <div class="kpi-grid" id="mat-kpi"></div>
+    <div class="mat-grid" id="mat-list"></div>
+  </div>
+
+  <div id="page-bom" class="page">
+    <div class="bom-grid">
+      <div class="bom-box">
+        <h4>茶葉</h4>
+        <div class="inp-row"><span>每鍋克數 (g)</span><input type="number" id="tea_g" value="100" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>單鍋成本 ($)</span><input type="number" id="tea_cost" value="45" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>產出茶湯 (cc)</span><input type="number" id="tea_yield_cc" value="4500" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>單杯用量 (cc)</span><input type="number" id="tea_use_cc" value="400" oninput="saveAndCalc()"></div>
+        <div class="calc-res" id="res-tea"></div>
+      </div>
+
+      <div class="bom-box">
+        <h4>白玉珍珠</h4>
+        <div class="inp-row"><span>每袋克數 (g)</span><input type="number" id="boba_g" value="3000" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>每袋成本 ($)</span><input type="number" id="boba_cost" value="165" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>每袋杯數</span><input type="number" id="boba_cups" value="65" oninput="saveAndCalc()"></div>
+        <div class="calc-res" id="res-boba"></div>
+      </div>
+
+      <div class="bom-box">
+        <h4>鮮奶 / 包材</h4>
+        <div class="inp-row"><span>鮮奶 ($/100ml)</span><input type="number" step="0.1" id="milk_100" value="8.5" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>單杯用量 (ml)</span><input type="number" id="milk_ml" value="180" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>杯膜吸管 ($)</span><input type="number" step="0.1" id="cup_pack" value="2.8" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>糖冰 ($)</span><input type="number" step="0.1" id="sugar_ice" value="1.5" oninput="saveAndCalc()"></div>
+        <div class="calc-res" id="res-base"></div>
+      </div>
+
+      <div class="bom-box">
+        <h4>特調單份 ($)</h4>
+        <div class="inp-row"><span>冬瓜露</span><input type="number" step="0.1" id="ing_winter" value="3.5" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>檸檬汁</span><input type="number" step="0.1" id="ing_lemon" value="6.0" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>養樂多</span><input type="number" step="0.1" id="ing_yakult" value="5.5" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>蜂蜜</span><input type="number" step="0.1" id="ing_honey" value="6.5" oninput="saveAndCalc()"></div>
+        <div class="inp-row"><span>太妃 / 梅醬</span><input type="number" step="0.1" id="ing_special" value="5.0" oninput="saveAndCalc()"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CAT_COLORS = ["#f59e0b", "#38bdf8", "#a78bfa", "#10b981", "#f472b6"];
+    const ITEM_COLORS = ["#f59e0b", "#38bdf8", "#10b981", "#a78bfa", "#f472b6", "#fb7185", "#2dd4bf"];
+    const MENU_DATA = [
+      { cat: "乎乾 好茶", items: [
+        { name: "熟成紅茶", m: 35, l: 40, baseCups: 68, bom: ["tea","base"] },
+        { name: "麗春紅茶", m: 35, l: 40, baseCups: 42, bom: ["tea","base"] },
+        { name: "烏米紅茶", m: 35, l: 40, baseCups: 34, bom: ["tea","base"] },
+        { name: "春芽綠茶", m: 35, l: 40, baseCups: 58, bom: ["tea","base"] },
+        { name: "胭脂紅茶", m: 45, l: 50, baseCups: 45, bom: ["tea","base","special_half"] }
+      ]},
+      { cat: "乎乾 冬瓜", items: [
+        { name: "雪花冷露", m: 35, l: 40, baseCups: 28, bom: ["winter","base"] },
+        { name: "熟成冷露", m: 40, l: 45, baseCups: 36, bom: ["tea","winter","base"] },
+        { name: "春芽冷露", m: 40, l: 45, baseCups: 48, bom: ["tea","winter","base"] },
+        { name: "胭脂冷露", m: 45, l: 50, baseCups: 26, bom: ["tea","winter","base"] },
+        { name: "檸檬冷露", m: 50, l: 60, baseCups: 24, bom: ["winter","lemon","base"] }
+      ]},
+      { cat: "乎乾 好眠", items: [
+        { name: "輕纖穀奈茶", m: 40, l: 50, baseCups: 22, bom: ["tea","base"] },
+        { name: "穀奈冷露", m: 45, l: 55, baseCups: 18, bom: ["tea","winter","base"] },
+        { name: "穀奈歐蕾", m: 59, l: 69, baseCups: 25, bom: ["tea","milk","base"] },
+        { name: "春梅冰茶", m: 50, l: 60, baseCups: 31, bom: ["winter","special","base"] },
+        { name: "金蜜檸檬", m: 53, l: 63, baseCups: 27, bom: ["honey","lemon","base"] }
+      ]},
+      { cat: "乎乾 手作", items: [
+        { name: "熟檸紅茶", m: 45, l: 55, baseCups: 52, bom: ["tea","lemon","base"] },
+        { name: "春檸綠茶", m: 45, l: 55, baseCups: 38, bom: ["tea","lemon","base"] },
+        { name: "太妃熟成", m: 50, l: 55, baseCups: 29, bom: ["tea","special","base"] },
+        { name: "胭脂多多", m: 50, l: 60, baseCups: 46, bom: ["tea","yakult","base"] },
+        { name: "金蜜熟成", m: 53, l: 63, baseCups: 33, bom: ["tea","honey","base"] }
+      ]},
+      { cat: "乎乾 鮮奶", items: [
+        { name: "熟成歐蕾", m: 55, l: 65, baseCups: 62, bom: ["tea","milk","base"] },
+        { name: "冷露歐蕾", m: 55, l: 65, baseCups: 34, bom: ["winter","milk","base"] },
+        { name: "金蜜歐蕾", m: 60, l: 70, baseCups: 22, bom: ["honey","milk","base"] },
+        { name: "胭脂歐蕾", m: 59, l: 69, baseCups: 41, bom: ["tea","milk","base"] },
+        { name: "白玉歐蕾", m: 60, l: 70, baseCups: 74, bom: ["tea","milk","boba","base"] }
+      ]}
+    ];
+
+    const TIME_MULT = { ALL: 1.0, AM: 0.30, PM: 0.42, NT: 0.28 };
+    const STORE_MULT = { ALL: 3.34, beitun: 1.12, yizhong: 1.28, fengjia: 0.94 };
+    const DEFAULT_BOM = {
+      tea_g: 100, tea_cost: 45, tea_yield_cc: 4500, tea_use_cc: 400,
+      boba_g: 3000, boba_cost: 165, boba_cups: 65,
+      milk_100: 8.5, milk_ml: 180, cup_pack: 2.8, sugar_ice: 1.5,
+      ing_winter: 3.5, ing_lemon: 6.0, ing_yakult: 5.5, ing_honey: 6.5, ing_special: 5.0
+    };
+
+    let bom = JSON.parse(localStorage.getItem("kebuke_bom_v3") || JSON.stringify(DEFAULT_BOM));
+    let curTime = "ALL";
+    let dayType = "weekday";
+    let selectedCat = null;
+    let sortBy = "rev";
+    let searchKw = "";
+
+    function loadBOMInputs() {
+      Object.keys(DEFAULT_BOM).forEach(k => {
+        const el = document.getElementById(k);
+        if (el) el.value = bom[k];
+      });
+      updateBOMOutputs();
+    }
+
+    function saveAndCalc() {
+      Object.keys(DEFAULT_BOM).forEach(k => {
+        const el = document.getElementById(k);
+        if (el) bom[k] = parseFloat(el.value) || 0;
+      });
+      localStorage.setItem("kebuke_bom_v3", JSON.stringify(bom));
+      updateBOMOutputs();
+      renderAll();
+    }
+
+    function resetBOM() {
+      bom = { ...DEFAULT_BOM };
+      localStorage.setItem("kebuke_bom_v3", JSON.stringify(bom));
+      loadBOMInputs();
+      renderAll();
+    }
+
+    function getUnitCosts() {
+      return {
+        tea: bom.tea_yield_cc > 0 ? (bom.tea_cost / bom.tea_yield_cc) * bom.tea_use_cc : 0,
+        boba: bom.boba_cups > 0 ? (bom.boba_cost / bom.boba_cups) : 0,
+        milk: (bom.milk_100 / 100) * bom.milk_ml,
+        base: bom.cup_pack + bom.sugar_ice,
+        winter: bom.ing_winter,
+        lemon: bom.ing_lemon,
+        yakult: bom.ing_yakult,
+        honey: bom.ing_honey,
+        special: bom.ing_special,
+        special_half: bom.ing_special * 0.4
+      };
+    }
+
+    function updateBOMOutputs() {
+      const u = getUnitCosts();
+      const ccPerG = bom.tea_g > 0 ? (bom.tea_yield_cc / bom.tea_g).toFixed(1) : 0;
+      const cupsPerPot = bom.tea_use_cc > 0 ? (bom.tea_yield_cc / bom.tea_use_cc).toFixed(1) : 0;
+      document.getElementById("res-tea").innerHTML =
+        `${ccPerG} cc/g ｜ ${cupsPerPot} 杯/鍋 ｜ $${u.tea.toFixed(1)}/杯`;
+      document.getElementById("res-boba").innerHTML = `$${u.boba.toFixed(1)}/杯`;
+      document.getElementById("res-base").innerHTML = `鮮奶 $${u.milk.toFixed(1)} ｜ 包材糖冰 $${u.base.toFixed(1)}`;
+    }
+
+    function calcItemCost(item) {
+      const u = getUnitCosts();
+      return item.bom.reduce((s, k) => s + (u[k] || 0), 0);
+    }
+
+    function getIngLabels(item) {
+      const map = { tea: "茶湯", boba: "白玉", milk: "鮮奶", base: "杯材糖冰", winter: "冬瓜", lemon: "檸檬", yakult: "養樂多", honey: "蜂蜜", special: "特調", special_half: "果香" };
+      return item.bom.map(k => map[k] || k);
+    }
+
+    function switchTab(t) {
+      ["bi", "mat", "bom"].forEach(k => {
+        document.getElementById("tab-" + k).classList.toggle("active", k === t);
+        document.getElementById("page-" + k).classList.toggle("active", k === t);
+      });
+      document.getElementById("shared-filter").style.display = (t === "bom") ? "none" : "flex";
+    }
+
+    function setTime(t, el) {
+      curTime = t;
+      document.querySelectorAll("[data-time]").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+      renderAll();
+    }
+
+    function setDayType(dt) {
+      dayType = dt;
+      document.getElementById("btn-weekday").classList.toggle("day-active", dt === "weekday");
+      document.getElementById("btn-weekend").classList.toggle("day-active", dt === "weekend");
+      renderAll();
+    }
+
+    function setSort(s) {
+      sortBy = s;
+      ["rev", "cups", "diff"].forEach(k => document.getElementById("sort-" + k).classList.toggle("active", k === s));
+      renderAll();
+    }
+
+    function computeStats() {
+      const storeKey = document.getElementById("sel-store").value;
+      const tMult = TIME_MULT[curTime];
+      const sMult = STORE_MULT[storeKey];
+      const dMult = dayType === "weekend" ? 1.25 : 1.0;
+
+      let totRev = 0, totCups = 0, totExpRev = 0;
+      const usageCount = { tea: 0, boba: 0, milk: 0, winter: 0, lemon: 0, yakult: 0, honey: 0, special: 0 };
+
+      const catStats = MENU_DATA.map((c, idx) => {
+        let cRev = 0, cCups = 0, cExpRev = 0, cCost = 0;
+        const itemsDetail = c.items.map((item, iIdx) => {
+          const expCups = Math.round(item.baseCups * tMult * dMult * (storeKey === "ALL" ? 3 : 1));
+          const actCups = Math.round(item.baseCups * tMult * dMult * sMult);
+          const unitCost = calcItemCost(item);
+          const rev = actCups * item.l;
+          const cost = actCups * unitCost;
+          const expRev = expCups * item.l;
+
+          item.bom.forEach(k => { if (usageCount[k] !== undefined) usageCount[k] += actCups; });
+
+          cRev += rev; cCups += actCups; cExpRev += expRev; cCost += cost;
+          return { ...item, color: ITEM_COLORS[iIdx % ITEM_COLORS.length], actCups, expCups, diffCups: actCups - expCups, unitCost, rev, cost, margin: rev > 0 ? ((rev - cost) / rev * 100) : 0 };
+        });
+        totRev += cRev; totCups += cCups; totExpRev += cExpRev;
+        return { ...c, color: CAT_COLORS[idx % CAT_COLORS.length], cRev, cCups, cExpRev, cCost, cMargin: cRev > 0 ? ((cRev - cCost) / cRev * 100) : 0, itemsDetail };
+      });
+
+      return { catStats, totRev, totCups, totExpRev, usageCount, storeKey };
+    }
+
+    function buildPieHTML(slices, centerLabel, centerValue, centerSub, headTitle, onSliceClickFnName) {
+      const total = slices.reduce((s, x) => s + x.value, 0);
+      let deg = 0;
+      const stops = slices.map(x => {
+        const pct = total > 0 ? (x.value / total) * 100 : 0;
+        const start = deg;
+        deg += pct * 3.6;
+        return `${x.color} ${start.toFixed(1)}deg ${deg.toFixed(1)}deg`;
+      }).join(", ");
+
+      const legendHtml = slices.map(x => {
+        const pct = total > 0 ? ((x.value / total) * 100).toFixed(1) : "0.0";
+        const clickAttr = onSliceClickFnName && x.key ? `onclick="${onSliceClickFnName}('${x.key}')"` : "";
+        return `
+          <div class="leg-row" ${clickAttr}>
+            <div class="leg-left"><span class="dot" style="background:${x.color}"></span><span>${x.label}</span></div>
+            <div><b>${pct}%</b> <small style="color:var(--sub);">($${x.value.toLocaleString()})</small></div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="chart-head">
+          <b>${headTitle}</b>
+          <span style="font-size:0.72rem;color:var(--sub);">${onSliceClickFnName ? '點選圖例或卡片下鑽' : '單品業績占比'}</span>
+        </div>
+        <div class="chart-body">
+          <div class="pie-wrap" style="background:conic-gradient(${stops || '#334155 0deg 360deg'});">
+            <div class="pie-hole"><span>${centerLabel}</span><b>${centerValue}</b><small>${centerSub}</small></div>
+          </div>
+          <div class="legend">${legendHtml}</div>
+        </div>
+      `;
+    }
+
+    function drillCat(catName) {
+      selectedCat = catName;
+      searchKw = "";
+      document.getElementById("kw").value = "";
+      renderAll();
+    }
+
+    function renderAll() {
+      const stats = computeStats();
+      renderBI(stats);
+      renderMat(stats);
+    }
+
+    function renderBI(stats) {
+      const { catStats, totRev, totCups, totExpRev } = stats;
+      const area = document.getElementById("content-area");
+      const backBtn = document.getElementById("btn-back");
+      const title = document.getElementById("view-title");
+
+      if (!selectedCat) {
+        // 第一層：五大分類（無成本）
+        const vsExpPct = totExpRev > 0 ? ((totRev - totExpRev) / totExpRev * 100) : 0;
+        document.getElementById("kpi-box").innerHTML = `
+          <div class="kpi"><span>營業額</span><b>$${totRev.toLocaleString()}</b><div class="diff ${vsExpPct>=0?'up':'down'}">${vsExpPct>=0?'▲':'▼'} ${vsExpPct.toFixed(1)}% vs 預期</div></div>
+          <div class="kpi"><span>銷售杯數</span><b>${totCups.toLocaleString()}</b></div>
+          <div class="kpi"><span>均價 (杯)</span><b>$${totCups>0?(totRev/totCups).toFixed(1):0}</b></div>
+        `;
+
+        let viewCats = [...catStats];
+        if (searchKw) viewCats = viewCats.filter(c => c.cat.toLowerCase().includes(searchKw) || c.itemsDetail.some(i => i.name.toLowerCase().includes(searchKw)));
+        viewCats.sort((a, b) => sortBy === "cups" ? b.cCups - a.cCups : sortBy === "diff" ? (b.cRev - b.cExpRev) - (a.cRev - a.cExpRev) : b.cRev - a.cRev);
+
+        const pieSlices = viewCats.map(c => ({ key: c.cat, label: c.cat, value: c.cRev, color: c.color }));
+        document.getElementById("pie-area").innerHTML = buildPieHTML(pieSlices, "全分類總業績", `$${totRev.toLocaleString()}`, `${totCups} 杯`, "分類業績占比", "drillCat");
+
+        backBtn.style.display = "none";
+        title.innerText = "分類總覽";
+        const maxRev = Math.max(...viewCats.map(x => x.cRev), 1);
+        area.innerHTML = `<div class="cat-grid">` + viewCats.map(c => {
+          const vs = c.cExpRev > 0 ? ((c.cRev - c.cExpRev) / c.cExpRev * 100) : 0;
+          const share = totRev > 0 ? ((c.cRev / totRev) * 100).toFixed(1) : "0.0";
+          return `
+            <div class="cat-card" onclick="drillCat('${c.cat}')">
+              <div class="cat-top">
+                <span style="display:flex;align-items:center;gap:6px;"><i class="dot" style="background:${c.color}"></i>${c.cat}</span>
+                <span class="badge ${vs>=0?'b-green':'b-red'}">${vs>=0?'+':''}${vs.toFixed(1)}%</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${(c.cRev/maxRev)*100}%;background:${c.color};"></div></div>
+              <div class="meta"><b>${c.cCups}</b> 杯 ｜ <b>$${c.cRev.toLocaleString()}</b> ｜ 占比 <b>${share}%</b></div>
+            </div>`;
+        }).join("") + `</div>`;
+      } else {
+        // 第二層：該分類單品（圓餅圖同步切換為單品占比，並顯示單品成本與毛利）
+        const target = catStats.find(x => x.cat === selectedCat);
+        const catVsPct = target.cExpRev > 0 ? ((target.cRev - target.cExpRev) / target.cExpRev * 100) : 0;
+        const shareOfAll = totRev > 0 ? ((target.cRev / totRev) * 100).toFixed(1) : "0.0";
+
+        document.getElementById("kpi-box").innerHTML = `
+          <div class="kpi"><span>${target.cat} 營業額</span><b>$${target.cRev.toLocaleString()}</b><div class="diff ${catVsPct>=0?'up':'down'}">${catVsPct>=0?'▲':'▼'} ${catVsPct.toFixed(1)}% (占全店 ${shareOfAll}%)</div></div>
+          <div class="kpi"><span>分類杯數</span><b>${target.cCups.toLocaleString()}</b></div>
+          <div class="kpi"><span>分類總成本</span><b>$${Math.round(target.cCost).toLocaleString()}</b></div>
+          <div class="kpi"><span>分類毛利率</span><b style="color:var(--green);">${target.cMargin.toFixed(1)}%</b></div>
+        `;
+
+        let items = [...target.itemsDetail];
+        if (searchKw) items = items.filter(i => i.name.toLowerCase().includes(searchKw));
+        items.sort((a, b) => sortBy === "cups" ? b.actCups - a.actCups : sortBy === "diff" ? b.diffCups - a.diffCups : b.rev - a.rev);
+
+        const itemSlices = items.map(i => ({ key: "", label: `${i.name} (${i.actCups}杯)`, value: i.rev, color: i.color }));
+        document.getElementById("pie-area").innerHTML = buildPieHTML(itemSlices, target.cat, `$${target.cRev.toLocaleString()}`, `${target.cCups} 杯`, `${target.cat} — 單品業績占比`, "");
+
+        backBtn.style.display = "inline-block";
+        title.innerText = `${target.cat} 單品明細`;
+        const maxItemRev = Math.max(...items.map(i => i.rev), 1);
+        area.innerHTML = `<div class="item-grid">` + items.map(item => {
+          const tags = getIngLabels(item).map(t => `<span class="ing-tag">${t}</span>`).join("");
+          const itemShare = target.cRev > 0 ? ((item.rev / target.cRev) * 100).toFixed(1) : "0.0";
+          return `
+            <div class="item-card">
+              <div class="item-top">
+                <span style="display:flex;align-items:center;gap:6px;"><i class="dot" style="background:${item.color}"></i>${item.name} <small style="color:var(--sub);font-weight:400;">${item.m}/${item.l}</small></span>
+                <span class="badge ${item.diffCups>=0?'b-green':'b-red'}">${item.diffCups>=0?'+':''}${item.diffCups}</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${(item.rev/maxItemRev)*100}%;background:${item.color};"></div></div>
+              <div class="ing-tags">${tags}</div>
+              <div class="item-stats">
+                <div><span>杯數 / 預期</span><b>${item.actCups} / ${item.expCups}</b></div>
+                <div><span>單杯成本 / 毛利</span><b>$${item.unitCost.toFixed(1)} (${item.margin.toFixed(0)}%)</b></div>
+                <div><span>業績 (占比)</span><b style="color:var(--gold);">$${item.rev.toLocaleString()} (${itemShare}%)</b></div>
+                <div><span>總成本</span><b>$${Math.round(item.cost).toLocaleString()}</b></div>
+              </div>
+            </div>`;
+        }).join("") + `</div>`;
+      }
+    }
+
+    function renderMat(stats) {
+      const { usageCount } = stats;
+      const cupsPerPot = bom.tea_use_cc > 0 ? (bom.tea_yield_cc / bom.tea_use_cc) : 1;
+      const bobaCups = bom.boba_cups > 0 ? bom.boba_cups : 1;
+      const milkPerPackCups = bom.milk_ml > 0 ? (936 / bom.milk_ml) : 1;
+
+      const rows = [
+        { name: "茶葉（原茶鍋數）", unit: "鍋", perUnitCups: cupsPerPot, usedCups: usageCount.tea, unitCost: bom.tea_cost, overnightDiscard: true },
+        { name: "白玉珍珠", unit: "袋", perUnitCups: bobaCups, usedCups: usageCount.boba, unitCost: bom.boba_cost, overnightDiscard: true },
+        { name: "鮮奶 (936ml瓶)", unit: "瓶", perUnitCups: milkPerPackCups, usedCups: usageCount.milk, unitCost: (bom.milk_100 / 100) * 936, overnightDiscard: false },
+        { name: "冬瓜露", unit: "份", perUnitCups: 1, usedCups: usageCount.winter, unitCost: bom.ing_winter, overnightDiscard: false },
+        { name: "檸檬汁", unit: "份", perUnitCups: 1, usedCups: usageCount.lemon, unitCost: bom.ing_lemon, overnightDiscard: false },
+        { name: "養樂多", unit: "瓶", perUnitCups: 1, usedCups: usageCount.yakult, unitCost: bom.ing_yakult, overnightDiscard: false }
+      ];
+
+      let totWasteCost = 0;
+      const cardsHtml = rows.map(r => {
+        const rawUnits = r.usedCups / r.perUnitCups;
+        const intUnits = Math.ceil(rawUnits);
+        const wasteUnits = r.overnightDiscard ? Math.max(0, intUnits - rawUnits) : 0;
+        const wasteCups = Math.round(wasteUnits * r.perUnitCups);
+        const wasteCost = wasteUnits * r.unitCost;
+        const wastePct = intUnits > 0 ? (wasteUnits / intUnits * 100) : 0;
+        totWasteCost += wasteCost;
+
+        const badge = r.overnightDiscard
+          ? `<span class="badge ${wastePct>15?'b-red':'b-gold'}">不可隔夜</span>`
+          : `<span class="badge b-green">可冷藏續用</span>`;
+
+        return `
+          <div class="mat-card">
+            <div class="mat-top"><span>${r.name}</span>${badge}</div>
+            <div class="mat-stats">
+              <div><span>實際消耗</span><b>${r.usedCups} 杯 (${rawUnits.toFixed(2)} ${r.unit})</b></div>
+              <div><span>建議開立(整數)</span><b style="color:var(--accent);">${intUnits} ${r.unit}</b></div>
+              <div><span>預估剩餘/倒掉</span><b class="${wasteCups>0?'waste-high':'waste-ok'}">${r.overnightDiscard ? wasteCups+' 杯' : '0 (續用)'}</b></div>
+              <div><span>耗損金額 / 率</span><b class="${wasteCost>0?'waste-high':'waste-ok'}">${r.overnightDiscard ? '$'+Math.round(wasteCost)+' ('+wastePct.toFixed(1)+'%)' : '$0'}</b></div>
+            </div>
+          </div>`;
+      }).join("");
+
+      document.getElementById("mat-kpi").innerHTML = `
+        <div class="kpi"><span>茶湯應煮鍋數</span><b>${Math.ceil(usageCount.tea / cupsPerPot)} 鍋</b></div>
+        <div class="kpi"><span>珍珠應煮袋數</span><b>${Math.ceil(usageCount.boba / bobaCups)} 袋</b></div>
+        <div class="kpi"><span>不可隔夜預估耗損</span><b style="color:var(--red);">$${Math.round(totWasteCost).toLocaleString()}</b></div>
+      `;
+      document.getElementById("mat-list").innerHTML = cardsHtml;
+    }
+
+    loadBOMInputs();
+    renderAll();
+  </script>
+</body>
+</html>

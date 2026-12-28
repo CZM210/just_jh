@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>飲料吸管大作戰｜聲控飲料挑戰大賽</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Fredoka -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+      background: linear-gradient(160deg, #fff7ed 0%, #fde6c4 45%, #f5cfa0 100%);
+      color: #451a03;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .btn-game {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+    }
+    .btn-game:active {
+      transform: translateY(3px) scale(0.98);
+    }
+    input[type="range"].mic-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: rgba(120, 53, 15, 0.18);
+      outline: none;
+    }
+    input[type="range"].mic-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ea580c;
+      border: 2px solid #fff7ed;
+      box-shadow: 0 2px 6px rgba(120, 53, 15, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].mic-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ea580c;
+      border: 2px solid #fff7ed;
+      box-shadow: 0 2px 6px rgba(120, 53, 15, 0.35);
+      cursor: pointer;
+    }
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSoft 2.8s ease-in-out infinite;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center relative">
+
+  <div class="relative w-full h-full max-w-[520px] flex flex-col overflow-hidden sm:rounded-[32px] sm:my-3 sm:h-[calc(100vh-24px)] sm:shadow-2xl sm:border-4 sm:border-amber-900/15 bg-[#fff7ed]">
+
+    <header class="relative z-20 flex items-center justify-between px-3 py-2 bg-gradient-to-b from-amber-50/95 to-amber-50/60 backdrop-blur-sm border-b border-amber-900/10">
+      <div class="flex items-center gap-2">
+        <div class="bg-amber-900 text-amber-50 px-3 py-1 rounded-2xl shadow-inner flex items-baseline gap-1">
+          <span id="hudHeight" class="text-xl font-black tracking-tight tabular-nums" style="font-family: 'Fredoka', sans-serif;">0</span>
+          <span class="text-xs font-bold text-amber-200">cm</span>
+        </div>
+        <div class="flex flex-col leading-tight">
+          <span class="text-[10px] font-bold text-amber-800/70">目前最高獎勵</span>
+          <span id="hudRewardBadge" class="text-xs font-black text-orange-600">繼續往上衝！</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnToggleMode" class="btn-game px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold border border-amber-900/15 shadow-sm flex items-center gap-1" title="切換控制模式">
+          <span id="modeIcon">🎙️</span>
+          <span id="modeLabel">聲控</span>
+        </button>
+        <button id="btnOpenBoard" class="btn-game px-2.5 py-1.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-900 text-xs font-bold border border-orange-900/15 shadow-sm flex items-center gap-1">
+          <span>🏆</span>
+          <span class="hidden sm:inline">排行</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="relative flex-1 w-full overflow-hidden">
+      <canvas id="gameCanvas"></canvas>
+
+      <div id="milestoneToast" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black text-sm shadow-lg opacity-0 transition-all duration-300 scale-90 whitespace-nowrap">
+        🎉 達成里程碑！
+      </div>
+
+      <div id="playingHint" class="hidden pointer-events-none absolute top-2 right-2 z-10 px-2.5 py-1 rounded-full bg-amber-950/70 text-amber-50 text-[11px] font-bold backdrop-blur-sm">
+        吹/吸氣上升 • 長按也可飛
+      </div>
+
+      <div id="startOverlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center p-5 bg-gradient-to-b from-[#fff7ed]/80 via-[#fde6c4]/75 to-[#f5cfa0]/90 backdrop-blur-[3px]">
+        <div class="w-full max-w-sm flex flex-col items-center text-center">
+          <div class="animate-float mb-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500 text-white text-xs font-black tracking-wider shadow-md">
+            <span>🧋</span> 現場限定・吸管氣流聲控挑戰
+          </div>
+          <h1 class="text-4xl font-black text-amber-950 tracking-tight drop-shadow-[0_3px_0_rgba(255,255,255,0.9)]">
+            飲料吸管大作戰
+          </h1>
+          <p class="mt-2 text-sm font-bold text-amber-900/85 leading-relaxed">
+            拿吸管對準麥克風<span class="text-orange-600">吹氣或吸氣</span>，<br/>
+            讓 Q 彈小珍珠躲過冰塊、衝破封口膜！
+          </p>
+
+          <div class="mt-4 w-full grid grid-cols-2 gap-2 bg-white/80 p-3 rounded-2xl border-2 border-amber-900/10 shadow-sm text-left">
+            <div class="flex items-center gap-2 text-xs font-bold text-amber-900">
+              <span class="px-1.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-black">30cm</span> 折 5 元
+            </div>
+            <div class="flex items-center gap-2 text-xs font-bold text-amber-900">
+              <span class="px-1.5 py-0.5 rounded-lg bg-orange-100 text-orange-800 font-black">50cm</span> 免費加料
+            </div>
+            <div class="flex items-center gap-2 text-xs font-bold text-amber-900">
+              <span class="px-1.5 py-0.5 rounded-lg bg-rose-100 text-rose-800 font-black">80cm</span> 半價優惠
+            </div>
+            <div class="flex items-center gap-2 text-xs font-bold text-orange-700">
+              <span class="px-1.5 py-0.5 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black">100cm</span> 整杯免費！
+            </div>
+          </div>
+
+          <div id="micErrorBox" class="hidden mt-3 w-full px-3 py-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold text-left"></div>
+
+          <div class="mt-5 w-full flex flex-col gap-2.5">
+            <button id="btnStartMic" class="btn-game w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 via-orange-500 to-amber-500 text-white font-black text-lg shadow-[0_6px_0_#9a3412,0_10px_20px_rgba(234,88,12,0.35)] border-2 border-orange-200 flex items-center justify-center gap-2">
+              <span>🎙️</span> 開始挑戰（開啟麥克風）
+            </button>
+            <button id="btnStartTouch" class="btn-game w-full py-3 rounded-2xl bg-white text-amber-900 font-black text-base shadow-[0_4px_0_#d6b38d] border-2 border-amber-900/15 flex items-center justify-center gap-2">
+              <span>👆</span> 觸控 / 空白鍵試玩
+            </button>
+          </div>
+
+          <p class="mt-3 text-[11px] font-bold text-amber-900/65">
+            💡 小撇步：吸管斜吹麥克風或對空杯吹氣，防噴又超靈敏！
+          </p>
+        </div>
+      </div>
+
+      <div id="resultOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-amber-950/45 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-[#fffaf3] rounded-[28px] p-5 shadow-2xl border-4 border-amber-900/15 flex flex-col items-center text-center">
+          <div id="resultEmoji" class="text-5xl mb-1 animate-bounce">🎉</div>
+          <h2 id="resultTitle" class="text-2xl font-black text-amber-950">挑戰結束！</h2>
+          <p id="resultSubtitle" class="text-xs font-bold text-amber-800/75 mt-0.5">再試一次挑戰最高紀錄吧</p>
+
+          <div class="mt-3 w-full grid grid-cols-2 gap-2.5">
+            <div class="bg-amber-100/80 rounded-2xl p-2.5 border border-amber-900/10">
+              <div class="text-[11px] font-bold text-amber-800/70">最高高度</div>
+              <div class="text-3xl font-black text-amber-950 tabular-nums" style="font-family: 'Fredoka', sans-serif;">
+                <span id="resultHeight">0</span><span class="text-sm ml-0.5">cm</span>
+              </div>
+            </div>
+            <div class="bg-orange-100/90 rounded-2xl p-2.5 border border-orange-900/10">
+              <div class="text-[11px] font-bold text-orange-800/70">挑戰分數</div>
+              <div class="text-3xl font-black text-orange-600 tabular-nums" style="font-family: 'Fredoka', sans-serif;">
+                <span id="resultScore">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="resultRewardBox" class="mt-3 w-full px-3 py-2.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-dashed border-orange-400/70">
+            <div class="text-[11px] font-bold text-orange-700/80">獲得獎勵徽章</div>
+            <div id="resultRewardText" class="text-lg font-black text-orange-600 mt-0.5">繼續加油！差一點點</div>
+          </div>
+
+          <div class="mt-3 w-full flex gap-2">
+            <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入暱稱上榜（預設匿名選手）" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border-2 border-amber-900/15 text-sm font-bold text-amber-950 placeholder:text-amber-800/40 focus:outline-none focus:border-orange-500" />
+            <button id="btnSaveScore" class="btn-game px-3.5 py-2 rounded-xl bg-amber-900 text-amber-50 text-sm font-black whitespace-nowrap">
+              上榜
+            </button>
+          </div>
+          <p id="saveFeedback" class="text-[11px] font-bold text-emerald-700 h-4 mt-1"></p>
+
+          <div class="mt-2 w-full flex gap-2.5">
+            <button id="btnRetry" class="btn-game flex-1 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black text-base shadow-[0_5px_0_#9a3412] border-2 border-orange-200">
+              再挑戰一次
+            </button>
+            <button id="btnResultBoard" class="btn-game px-4 py-3 rounded-2xl bg-amber-100 text-amber-950 font-black text-sm shadow-[0_4px_0_#d6b38d] border-2 border-amber-900/10">
+              🏆 排行
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="boardOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-amber-950/50 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-[#fffaf3] rounded-[28px] p-5 shadow-2xl border-4 border-amber-900/15 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xl font-black text-amber-950 flex items-center gap-2">
+              <span>🏆</span> 現場榮譽排行榜
+            </h3>
+            <button id="btnCloseBoard" class="btn-game w-8 h-8 rounded-full bg-amber-100 text-amber-900 font-black text-sm flex items-center justify-center">✕</button>
+          </div>
+          <div id="boardList" class="flex flex-col gap-2 max-h-64 overflow-y-auto no-scrollbar"></div>
+          <div class="mt-4 flex items-center justify-between">
+            <button id="btnClearBoard" class="text-[11px] font-bold text-amber-800/50 hover:text-rose-600 underline">
+              清除紀錄
+            </button>
+            <button id="btnBoardDone" class="btn-game px-5 py-2 rounded-xl bg-amber-900 text-amber-50 text-sm font-black">
+              返回遊戲
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部即時音量儀表、抗噪靈敏度與遊戲速度控制列 -->
+    <footer class="relative z-20 px-3 py-2.5 bg-gradient-to-t from-amber-100/95 to-amber-50/90 border-t border-amber-900/10 flex flex-col gap-1.5">
+      <div class="flex items-center gap-2">
+        <span id="micDot" class="w-2.5 h-2.5 rounded-full bg-stone-400 shrink-0 transition-colors"></span>
+        <span class="text-[11px] font-black text-amber-900 whitespace-nowrap">氣流音量</span>
+        <div class="relative flex-1 h-3.5 rounded-full bg-amber-950/15 overflow-hidden border border-amber-900/10">
+          <div id="micLevelBar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-orange-500 transition-[width] duration-75"></div>
+          <div id="thresholdLine" class="absolute top-0 bottom-0 w-0.5 bg-rose-600 shadow-[0_0_4px_rgba(225,29,72,0.8)]" style="left: 28%;"></div>
+        </div>
+        <span id="micLevelText" class="w-8 text-right text-[11px] font-black text-amber-900 tabular-nums">0%</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] font-bold text-amber-800/80 whitespace-nowrap">抗噪門檻</span>
+        <input id="thresholdSlider" type="range" min="5" max="80" value="28" class="mic-slider flex-1" />
+        <span id="thresholdText" class="w-8 text-right text-[11px] font-black text-rose-700 tabular-nums">28%</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] font-bold text-amber-800/80 whitespace-nowrap">遊戲速度</span>
+        <input id="speedSlider" type="range" min="40" max="120" step="10" value="60" class="mic-slider flex-1" />
+        <span id="speedText" class="w-12 text-right text-[11px] font-black text-orange-700 tabular-nums">慢 0.6x</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const hudHeight = document.getElementById('hudHeight');
+      const hudRewardBadge = document.getElementById('hudRewardBadge');
+      const milestoneToast = document.getElementById('milestoneToast');
+      const playingHint = document.getElementById('playingHint');
+
+      const startOverlay = document.getElementById('startOverlay');
+      const resultOverlay = document.getElementById('resultOverlay');
+      const boardOverlay = document.getElementById('boardOverlay');
+      const micErrorBox = document.getElementById('micErrorBox');
+
+      const btnStartMic = document.getElementById('btnStartMic');
+      const btnStartTouch = document.getElementById('btnStartTouch');
+      const btnToggleMode = document.getElementById('btnToggleMode');
+      const modeIcon = document.getElementById('modeIcon');
+      const modeLabel = document.getElementById('modeLabel');
+
+      const btnOpenBoard = document.getElementById('btnOpenBoard');
+      const btnResultBoard = document.getElementById('btnResultBoard');
+      const btnCloseBoard = document.getElementById('btnCloseBoard');
+      const btnBoardDone = document.getElementById('btnBoardDone');
+      const btnClearBoard = document.getElementById('btnClearBoard');
+      const boardList = document.getElementById('boardList');
+
+      const resultEmoji = document.getElementById('resultEmoji');
+      const resultTitle = document.getElementById('resultTitle');
+      const resultSubtitle = document.getElementById('resultSubtitle');
+      const resultHeight = document.getElementById('resultHeight');
+      const resultScore = document.getElementById('resultScore');
+      const resultRewardText = document.getElementById('resultRewardText');
+      const playerNameInput = document.getElementById('playerNameInput');
+      const btnSaveScore = document.getElementById('btnSaveScore');
+      const saveFeedback = document.getElementById('saveFeedback');
+      const btnRetry = document.getElementById('btnRetry');
+
+      const micDot = document.getElementById('micDot');
+      const micLevelBar = document.getElementById('micLevelBar');
+      const micLevelText = document.getElementById('micLevelText');
+      const thresholdLine = document.getElementById('thresholdLine');
+      const thresholdSlider = document.getElementById('thresholdSlider');
+      const thresholdText = document.getElementById('thresholdText');
+      const speedSlider = document.getElementById('speedSlider');
+      const speedText = document.getElementById('speedText');
+
+      const STORAGE_KEY_BOARD = 'boba_straw_leaderboard_v1';
+      const STORAGE_KEY_THRESH = 'boba_straw_threshold_v1';
+      const STORAGE_KEY_SPEED = 'boba_straw_speed_v1';
+      const MAX_HEIGHT_CM = 100;
+
+      const MILESTONES = [
+        { cm: 30, label: '折 5 元', badge: '🎟️ 折 5 元' },
+        { cm: 50, label: '免費加料', badge: '🧋 免費加料（珍珠/椰果）' },
+        { cm: 80, label: '半價優惠', badge: '🔥 半價優惠' },
+        { cm: 100, label: '整杯免費！', badge: '👑 整杯免費！' }
+      ];
+
+      let width = 400;
+      let height = 600;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let gameState = 'start';
+      let useMicMode = true;
+      let micReady = false;
+      let isTouchPressing = false;
+      let isKeyPressing = false;
+
+      let audioCtx = null;
+      let analyser = null;
+      let micStream = null;
+      let freqData = null;
+      let currentVolume = 0;
+      let threshold = parseInt(localStorage.getItem(STORAGE_KEY_THRESH) || '28', 10);
+      let gameSpeed = parseFloat(localStorage.getItem(STORAGE_KEY_SPEED) || '0.6');
+
+      let bobaCm = 0;
+      let maxCmReached = 0;
+      let score = 0;
+      let lastMilestoneIndex = -1;
+      let scoreSavedThisRound = false;
+      let timeElapsed = 0;
+
+      let cameraCm = 0;
+      let sealBroken = false;
+      let sealBreakProgress = 0;
+      let toastTimer = null;
+
+      const boba = {
+        x: 0,
+        vx: 0,
+        cm: 2,
+        vyCm: 0,
+        radius: 16,
+        stretchY: 1,
+        squashX: 1,
+        blinkTimer: 0,
+        hitCooldown: 0,
+        expression: 'happy'
+      };
+
+      let iceCubes = [];
+      let bubbles = [];
+      let confetti = [];
+
+      const cup = {
+        cx: 0,
+        topY: 0,
+        bottomY: 0,
+        topWidth: 0,
+        bottomWidth: 0,
+        strawWidth: 48
+      };
+
+      function updateThresholdUI(val) {
+        threshold = Math.max(5, Math.min(80, val));
+        thresholdSlider.value = threshold;
+        thresholdLine.style.left = `${threshold}%`;
+        thresholdText.textContent = `${threshold}%`;
+        try { localStorage.setItem(STORAGE_KEY_THRESH, String(threshold)); } catch (e) {}
+      }
+
+      function updateSpeedUI(pct) {
+        const clamped = Math.max(40, Math.min(120, pct));
+        gameSpeed = clamped / 100;
+        speedSlider.value = clamped;
+        const label = clamped <= 60 ? '慢' : (clamped <= 90 ? '中' : '快');
+        speedText.textContent = `${label} ${gameSpeed.toFixed(1)}x`;
+        try { localStorage.setItem(STORAGE_KEY_SPEED, String(gameSpeed)); } catch (e) {}
+      }
+
+      function getRewardByCm(cm) {
+        let achieved = null;
+        for (const m of MILESTONES) {
+          if (cm >= m.cm) achieved = m;
+        }
+        return achieved;
+      }
+
+      function showToast(text) {
+        milestoneToast.textContent = text;
+        milestoneToast.classList.remove('opacity-0', 'scale-90');
+        milestoneToast.classList.add('opacity-100', 'scale-100');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          milestoneToast.classList.remove('opacity-100', 'scale-100');
+          milestoneToast.classList.add('opacity-0', 'scale-90');
+        }, 1800);
+      }
+
+      function cmToScreenY(cm) {
+        const visibleCm = 46;
+        const usableH = height - 90;
+        const pxPerCm = usableH / visibleCm;
+        return (height - 52) - (cm - cameraCm) * pxPerCm;
+      }
+
+      function getCupHalfWidthAtY(y) {
+        const ratio = Math.max(0, Math.min(1, (y - cup.topY) / Math.max(1, cup.bottomY - cup.topY)));
+        const w = cup.topWidth + (cup.bottomWidth - cup.topWidth) * ratio;
+        return w / 2;
+      }
+
+      function resizeCanvas() {
+        const parent = canvas.parentElement;
+        width = parent ? parent.clientWidth : window.innerWidth;
+        height = parent ? parent.clientHeight : window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cup.cx = width / 2;
+        cup.topWidth = Math.min(width * 0.78, 340);
+        cup.bottomWidth = cup.topWidth * 0.74;
+        cup.strawWidth = Math.max(44, cup.topWidth * 0.2);
+        cup.topY = 36;
+        cup.bottomY = height - 24;
+      }
+
+      async function initMicrophone() {
+        micErrorBox.classList.add('hidden');
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('此瀏覽器不支援麥克風存取，請改用觸控/空白鍵試玩。');
+          }
+          if (!micStream) {
+            micStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+              }
+            });
+          }
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+          if (!analyser) {
+            const source = audioCtx.createMediaStreamSource(micStream);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.55;
+            source.connect(analyser);
+            freqData = new Uint8Array(analyser.frequencyBinCount);
+          }
+          micReady = true;
+          useMicMode = true;
+          updateModeUI();
+          return true;
+        } catch (err) {
+          micReady = false;
+          micErrorBox.textContent = '無法開啟麥克風：' + (err.message || '請確認權限設定，或點選下方「觸控試玩」模式。');
+          micErrorBox.classList.remove('hidden');
+          return false;
+        }
+      }
+
+      function updateModeUI() {
+        if (useMicMode && micReady) {
+          modeIcon.textContent = '🎙️';
+          modeLabel.textContent = '聲控';
+          micDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 shadow-[0_0_6px_rgba(16,185,129,0.8)]';
+        } else {
+          modeIcon.textContent = '👆';
+          modeLabel.textContent = '觸控';
+          micDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        }
+      }
+
+      function sampleMicVolume() {
+        if (!micReady || !analyser || !freqData) return 0;
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < freqData.length; i++) sum += freqData[i];
+        const avg = sum / freqData.length;
+        return Math.min(100, Math.round(avg * 1.35));
+      }
+
+      function generateIceCubes() {
+        iceCubes = [];
+        let cm = 18;
+        while (cm < 93) {
+          const difficulty = cm / MAX_HEIGHT_CM;
+          const side = (Math.random() < 0.5) ? -1 : 1;
+          const size = 22 + Math.random() * 10;
+          const baseOffset = side * (0.42 + Math.random() * 0.34);
+          const swayAmp = 0.04 + difficulty * 0.12;
+          const swaySpeed = 0.6 + difficulty * 0.8 + Math.random() * 0.4;
+          const phase = Math.random() * Math.PI * 2;
+
+          iceCubes.push({
+            cm,
+            size,
+            baseOffset,
+            swayAmp,
+            swaySpeed,
+            phase,
+            rot: (Math.random() - 0.5) * 0.3
+          });
+
+          const step = Math.max(12.5, 16.5 - difficulty * 3.5);
+          cm += step + Math.random() * 2.5;
+        }
+      }
+
+      function resetGame() {
+        bobaCm = 0;
+        maxCmReached = 0;
+        score = 0;
+        lastMilestoneIndex = -1;
+        scoreSavedThisRound = false;
+        timeElapsed = 0;
+        cameraCm = 0;
+        sealBroken = false;
+        sealBreakProgress = 0;
+
+        boba.x = 0;
+        boba.vx = 0;
+        boba.cm = 3;
+        boba.vyCm = 0;
+        boba.stretchY = 1;
+        boba.squashX = 1;
+        boba.hitCooldown = 0;
+        boba.expression = 'happy';
+
+        bubbles = [];
+        confetti = [];
+        generateIceCubes();
+
+        hudHeight.textContent = '0';
+        hudRewardBadge.textContent = '繼續往上衝！';
+        saveFeedback.textContent = '';
+        btnSaveScore.disabled = false;
+        btnSaveScore.classList.remove('opacity-50');
+      }
+
+      function startGame(withMic) {
+        if (withMic) {
+          initMicrophone().then((ok) => { if (ok) beginPlay(); });
+        } else {
+          useMicMode = false;
+          updateModeUI();
+          beginPlay();
+        }
+      }
+
+      function beginPlay() {
+        resetGame();
+        gameState = 'playing';
+        startOverlay.classList.add('hidden');
+        resultOverlay.classList.add('hidden');
+        playingHint.classList.remove('hidden');
+      }
+
+      function spawnBubble(x, y, boost) {
+        bubbles.push({
+          x: x + (Math.random() - 0.5) * 24,
+          y: y + (Math.random() - 0.5) * 10,
+          r: 2.5 + Math.random() * (boost ? 5.5 : 3.5),
+          vy: -(45 + Math.random() * 80 + (boost ? 60 : 0)),
+          vx: (Math.random() - 0.5) * 25,
+          life: 1,
+          decay: 0.9 + Math.random() * 0.9
+        });
+      }
+
+      function spawnConfettiBurst(cx, cy) {
+        const colors = ['#f97316', '#f59e0b', '#fbbf24', '#ef4444', '#10b981', '#ffffff', '#ec4899'];
+        for (let i = 0; i < 85; i++) {
+          const angle = -Math.PI + Math.random() * Math.PI;
+          const speed = 140 + Math.random() * 340;
+          confetti.push({
+            x: cx + (Math.random() - 0.5) * 80,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 80,
+            size: 6 + Math.random() * 6,
+            color: colors[i % colors.length],
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 10,
+            gravity: 420,
+            life: 1
+          });
+        }
+      }
+
+      function endGame(won) {
+        gameState = won ? 'won' : 'gameover';
+        playingHint.classList.add('hidden');
+
+        if (won) {
+          maxCmReached = MAX_HEIGHT_CM;
+          score = Math.round(maxCmReached * 15 + Math.max(0, 60 - timeElapsed) * 10);
+          sealBroken = true;
+          boba.expression = 'win';
+          spawnConfettiBurst(cup.cx, Math.max(60, cmToScreenY(MAX_HEIGHT_CM)));
+          resultEmoji.textContent = '🎉';
+          resultTitle.textContent = '衝破封口膜！大成功！';
+          resultSubtitle.textContent = `耗時 ${timeElapsed.toFixed(1)} 秒征服 100cm 手搖飲！`;
+        } else {
+          score = Math.round(maxCmReached * 12);
+          boba.expression = 'ouch';
+          resultEmoji.textContent = maxCmReached >= 30 ? '🥳' : '🧊';
+          resultTitle.textContent = maxCmReached >= 30 ? '表現超棒！' : '撞到冰塊啦！';
+          resultSubtitle.textContent = '控制吹氣節奏，再挑戰更高獎勵！';
+        }
+
+        const reward = getRewardByCm(maxCmReached);
+        resultHeight.textContent = Math.floor(maxCmReached);
+        resultScore.textContent = score;
+        resultRewardText.textContent = reward ? reward.badge : '差一點點就能折 5 元！';
+
+        setTimeout(() => { resultOverlay.classList.remove('hidden'); }, won ? 650 : 350);
+      }
+
+      function loadBoard() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_BOARD);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) { return []; }
+      }
+
+      function saveToBoard(name, cm, pts) {
+        const cleanName = (name || '').trim() || '匿名選手';
+        const list = loadBoard();
+        list.push({
+          name: cleanName.slice(0, 10),
+          cm: Math.floor(cm),
+          score: pts,
+          date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })
+        });
+        list.sort((a, b) => (b.cm - a.cm) || (b.score - a.score));
+        const top5 = list.slice(0, 5);
+        try { localStorage.setItem(STORAGE_KEY_BOARD, JSON.stringify(top5)); } catch (e) {}
+        return top5;
+      }
+
+      function renderBoard() {
+        const list = loadBoard();
+        if (!list.length) {
+          boardList.innerHTML = `<div class="py-8 text-center text-sm font-bold text-amber-800/50">目前還沒有挑戰紀錄，快來搶下第一名！</div>`;
+          return;
+        }
+        const medals = ['🥇', '🥈', '🥉', '4', '5'];
+        boardList.innerHTML = list.map((item, idx) => `
+          <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl ${idx === 0 ? 'bg-gradient-to-r from-amber-200/80 to-orange-100/80 border border-orange-400/50' : 'bg-white border border-amber-900/10'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 text-center font-black ${idx < 3 ? 'text-lg' : 'text-sm text-amber-800/60'}">${medals[idx]}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-black text-amber-950 truncate">${item.name}</div>
+                <div class="text-[10px] font-bold text-amber-800/60">${item.date} • ${item.score} 分</div>
+              </div>
+            </div>
+            <div class="text-lg font-black text-orange-600 tabular-nums shrink-0" style="font-family: 'Fredoka', sans-serif;">
+              ${item.cm}<span class="text-xs ml-0.5">cm</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      let lastTime = performance.now();
+
+      function update(dt) {
+        const rawMic = (useMicMode && micReady) ? sampleMicVolume() : 0;
+        currentVolume = currentVolume * 0.6 + rawMic * 0.4;
+
+        const isTouchActive = isTouchPressing || isKeyPressing;
+        const displayVol = isTouchActive ? Math.max(currentVolume, Math.min(100, threshold + 38)) : currentVolume;
+        micLevelBar.style.width = `${displayVol}%`;
+        micLevelText.textContent = `${Math.round(displayVol)}%`;
+
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const p = confetti[i];
+          p.vy += p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vRot * dt;
+          p.life -= dt * 0.35;
+          if (p.life <= 0 || p.y > height + 40) confetti.splice(i, 1);
+        }
+
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          const b = bubbles[i];
+          b.y += b.vy * dt;
+          b.x += b.vx * dt + Math.sin(performance.now() * 0.005 + i) * 12 * dt;
+          b.life -= b.decay * dt;
+          if (b.life <= 0 || b.y < -20) bubbles.splice(i, 1);
+        }
+
+        if (sealBroken && sealBreakProgress < 1) {
+          sealBreakProgress = Math.min(1, sealBreakProgress + dt * 2.5);
+        }
+
+        if (gameState !== 'playing') {
+          if (Math.random() < dt * 2.5) {
+            spawnBubble(cup.cx + (Math.random() - 0.5) * 140, height - 40, false);
+          }
+          return;
+        }
+
+        // 套用遊戲速度倍率（預設 0.6x 慢速輕鬆玩）
+        const simDt = dt * gameSpeed;
+        timeElapsed += simDt;
+
+        let boost = 0;
+        if (isTouchActive) {
+          boost = 0.78;
+        } else if (useMicMode && micReady && currentVolume > threshold) {
+          boost = Math.min(1.15, (currentVolume - threshold) / Math.max(15, 95 - threshold) + 0.3);
+        }
+
+        if (boost > 0) {
+          boba.vyCm += (34 + boost * 40) * simDt;
+          boba.expression = 'blow';
+          boba.stretchY = 1 + Math.min(0.24, boost * 0.2);
+          boba.squashX = 1 / boba.stretchY;
+          if (Math.random() < dt * 14) {
+            spawnBubble(cup.cx + boba.x * 80, cmToScreenY(boba.cm) + 12, true);
+          }
+        } else {
+          boba.vyCm -= 36 * simDt;
+          boba.expression = 'happy';
+          boba.stretchY += (1 - boba.stretchY) * Math.min(1, dt * 10);
+          boba.squashX += (1 - boba.squashX) * Math.min(1, dt * 10);
+        }
+
+        boba.vyCm *= Math.pow(0.22, simDt);
+        boba.vyCm = Math.max(-18, Math.min(22, boba.vyCm));
+        boba.cm += boba.vyCm * simDt;
+
+        const swayTarget = Math.sin(timeElapsed * 1.4) * (boost > 0 ? 0.22 : 0.06);
+        boba.x += (swayTarget - boba.x) * Math.min(1, simDt * 3.0);
+
+        if (boba.cm < 2) {
+          boba.cm = 2;
+          boba.vyCm = Math.max(0, boba.vyCm);
+        }
+
+        bobaCm = boba.cm;
+        if (bobaCm > maxCmReached) {
+          maxCmReached = bobaCm;
+          score = Math.round(maxCmReached * 12);
+          hudHeight.textContent = Math.floor(maxCmReached);
+
+          for (let i = MILESTONES.length - 1; i >= 0; i--) {
+            if (maxCmReached >= MILESTONES[i].cm && i > lastMilestoneIndex) {
+              lastMilestoneIndex = i;
+              hudRewardBadge.textContent = MILESTONES[i].label;
+              showToast(`🎉 達成 ${MILESTONES[i].cm}cm！解鎖：${MILESTONES[i].label}`);
+              break;
+            }
+          }
+        }
+
+        const targetCameraCm = Math.max(0, Math.min(MAX_HEIGHT_CM - 38, boba.cm - 14));
+        cameraCm += (targetCameraCm - cameraCm) * Math.min(1, dt * 5);
+
+        if (boba.hitCooldown > 0) {
+          boba.hitCooldown -= simDt;
+        } else {
+          const bobaY = cmToScreenY(boba.cm);
+          const halfWAtBoba = getCupHalfWidthAtY(bobaY);
+          const bobaScreenX = cup.cx + boba.x * halfWAtBoba * 0.72;
+
+          for (const ice of iceCubes) {
+            const iceY = cmToScreenY(ice.cm);
+            if (iceY < -60 || iceY > height + 60) continue;
+
+            const halfWAtIce = getCupHalfWidthAtY(iceY);
+            const offset = ice.baseOffset + Math.sin(timeElapsed * ice.swaySpeed + ice.phase) * ice.swayAmp;
+            const iceX = cup.cx + offset * halfWAtIce * 0.75;
+
+            const dx = bobaScreenX - iceX;
+            const dy = bobaY - iceY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < boba.radius + ice.size * 0.36) {
+              endGame(false);
+              return;
+            }
+          }
+        }
+
+        if (boba.cm >= MAX_HEIGHT_CM) {
+          boba.cm = MAX_HEIGHT_CM;
+          endGame(true);
+        }
+      }
+
+      function drawRoundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+        bgGrad.addColorStop(0, '#fff7ed');
+        bgGrad.addColorStop(0.5, '#fde8cb');
+        bgGrad.addColorStop(1, '#f4c791');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        const tl = cup.cx - cup.topWidth / 2;
+        const tr = cup.cx + cup.topWidth / 2;
+        const bl = cup.cx - cup.bottomWidth / 2;
+        const br = cup.cx + cup.bottomWidth / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(tl, cup.topY);
+        ctx.lineTo(tr, cup.topY);
+        ctx.lineTo(br, cup.bottomY);
+        ctx.quadraticCurveTo(cup.cx, cup.bottomY + 14, bl, cup.bottomY);
+        ctx.closePath();
+        ctx.clip();
+
+        const teaGrad = ctx.createLinearGradient(0, cup.topY, 0, cup.bottomY);
+        teaGrad.addColorStop(0, '#fdf2e0');
+        teaGrad.addColorStop(0.22, '#ecc392');
+        teaGrad.addColorStop(0.65, '#c9884a');
+        teaGrad.addColorStop(1, '#7c3e1d');
+        ctx.fillStyle = teaGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = 'rgba(69, 26, 3, 0.22)';
+        const baseWaveY = cmToScreenY(6);
+        if (baseWaveY < height + 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, height);
+          for (let x = 0; x <= width; x += 20) {
+            ctx.lineTo(x, baseWaveY + Math.sin(x * 0.04 + timeElapsed * 1.8) * 6);
+          }
+          ctx.lineTo(width, height);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const strawX = cup.cx - cup.strawWidth / 2;
+        const strawGrad = ctx.createLinearGradient(strawX, 0, strawX + cup.strawWidth, 0);
+        strawGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+        strawGrad.addColorStop(0.25, 'rgba(255, 255, 255, 0.12)');
+        strawGrad.addColorStop(0.75, 'rgba(255, 255, 255, 0.16)');
+        strawGrad.addColorStop(1, 'rgba(255, 255, 255, 0.48)');
+        ctx.fillStyle = strawGrad;
+        ctx.fillRect(strawX, 0, cup.strawWidth, height);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(strawX, 0);
+        ctx.lineTo(strawX, height);
+        ctx.moveTo(strawX + cup.strawWidth, 0);
+        ctx.lineTo(strawX + cup.strawWidth, height);
+        ctx.stroke();
+
+        for (let cm = 10; cm <= MAX_HEIGHT_CM; cm += 10) {
+          const y = cmToScreenY(cm);
+          if (y < cup.topY - 20 || y > cup.bottomY + 20) continue;
+
+          const milestone = MILESTONES.find((m) => m.cm === cm);
+          if (milestone) {
+            ctx.save();
+            ctx.strokeStyle = cm === 100 ? '#ea580c' : 'rgba(234, 88, 12, 0.72)';
+            ctx.lineWidth = cm === 100 ? 3 : 2;
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            ctx.moveTo(tl + 6, y);
+            ctx.lineTo(tr - 6, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const tagText = `${cm}cm ${milestone.label}`;
+            ctx.font = '900 11px "Noto Sans TC", sans-serif';
+            const tw = ctx.measureText(tagText).width + 12;
+            drawRoundRect(cup.cx - tw / 2, y - 20, tw, 17, 8);
+            ctx.fillStyle = cm === 100 ? '#ea580c' : 'rgba(124, 45, 18, 0.85)';
+            ctx.fill();
+            ctx.fillStyle = '#fff7ed';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tagText, cup.cx, y - 11.5);
+            ctx.restore();
+          } else {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cup.cx - cup.bottomWidth * 0.42, y);
+            ctx.lineTo(cup.cx - cup.bottomWidth * 0.3, y);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(69, 26, 3, 0.55)';
+            ctx.font = '700 10px "Fredoka", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${cm}cm`, cup.cx - cup.bottomWidth * 0.42 + 2, y - 7);
+          }
+        }
+
+        for (const ice of iceCubes) {
+          const y = cmToScreenY(ice.cm);
+          if (y < -60 || y > height + 60) continue;
+
+          const halfW = getCupHalfWidthAtY(y);
+          const offset = ice.baseOffset + Math.sin(timeElapsed * ice.swaySpeed + ice.phase) * ice.swayAmp;
+          const x = cup.cx + offset * halfW * 0.75;
+
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(ice.rot + Math.sin(timeElapsed * 1.4 + ice.phase) * 0.08);
+          const s = ice.size;
+          drawRoundRect(-s / 2, -s / 2, s, s, 8);
+          const iceGrad = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+          iceGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+          iceGrad.addColorStop(1, 'rgba(186, 230, 253, 0.68)');
+          ctx.fillStyle = iceGrad;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+          ctx.beginPath();
+          ctx.arc(-s * 0.18, -s * 0.18, s * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const b of bubbles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, b.life * 0.85);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const sealY = cmToScreenY(MAX_HEIGHT_CM);
+        if (sealY > -40 && sealY < height + 40) {
+          ctx.save();
+          if (!sealBroken) {
+            ctx.fillStyle = '#fb923c';
+            ctx.fillRect(tl - 4, sealY - 8, cup.topWidth + 8, 12);
+            ctx.fillStyle = '#fff7ed';
+            ctx.font = '900 11px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('★ 衝破封口膜・整杯免費 ★', cup.cx, sealY + 1);
+          } else {
+            const gap = 36 + sealBreakProgress * 70;
+            ctx.fillStyle = '#fb923c';
+            ctx.fillRect(tl - 4, sealY - 8, Math.max(0, cup.topWidth / 2 - gap), 12);
+            ctx.fillRect(cup.cx + gap, sealY - 8, Math.max(0, cup.topWidth / 2 - gap), 12);
+          }
+          ctx.restore();
+        }
+
+        const bobaY = cmToScreenY(boba.cm);
+        const halfWAtBoba = getCupHalfWidthAtY(bobaY);
+        const bobaX = cup.cx + boba.x * halfWAtBoba * 0.72;
+
+        ctx.save();
+        ctx.translate(bobaX, bobaY);
+        ctx.scale(boba.squashX, boba.stretchY);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, boba.radius, 0, Math.PI * 2);
+        const pearlGrad = ctx.createRadialGradient(-6, -6, 2, 0, 0, boba.radius);
+        pearlGrad.addColorStop(0, '#6b3a1f');
+        pearlGrad.addColorStop(0.55, '#3b1d0c');
+        pearlGrad.addColorStop(1, '#1c0c04');
+        ctx.fillStyle = pearlGrad;
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-6, -7, 4.5, 2.8, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff7ed';
+        if (boba.expression === 'ouch') {
+          ctx.strokeStyle = '#fff7ed';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-7, -3); ctx.lineTo(-3, 1);
+          ctx.moveTo(-3, -3); ctx.lineTo(-7, 1);
+          ctx.moveTo(3, -3); ctx.lineTo(7, 1);
+          ctx.moveTo(7, -3); ctx.lineTo(3, 1);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(-5.5, -1, 2.5, 0, Math.PI * 2);
+          ctx.arc(5.5, -1, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-9, 3, 2.8, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(9, 3, 2.8, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fff7ed';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (boba.expression === 'blow') {
+          ctx.fillStyle = '#fb7185';
+          ctx.arc(0, 5, 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (boba.expression === 'win') {
+          ctx.arc(0, 3, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+          ctx.stroke();
+        } else {
+          ctx.arc(0, 3, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(120, 53, 15, 0.25)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(tl, cup.topY);
+        ctx.lineTo(tr, cup.topY);
+        ctx.lineTo(br, cup.bottomY);
+        ctx.quadraticCurveTo(cup.cx, cup.bottomY + 14, bl, cup.bottomY);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tl + 14, cup.topY + 26);
+        ctx.lineTo(bl + 12, cup.bottomY - 26);
+        ctx.stroke();
+
+        drawRoundRect(tl - 10, cup.topY - 7, cup.topWidth + 20, 14, 7);
+        ctx.fillStyle = '#fffaf3';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(120, 53, 15, 0.28)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+
+        for (const p of confetti) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      btnStartMic.addEventListener('click', () => startGame(true));
+      btnStartTouch.addEventListener('click', () => startGame(false));
+      btnRetry.addEventListener('click', () => beginPlay());
+
+      btnToggleMode.addEventListener('click', async () => {
+        if (useMicMode) {
+          useMicMode = false;
+          updateModeUI();
+        } else {
+          const ok = micReady ? true : await initMicrophone();
+          if (ok) {
+            useMicMode = true;
+            updateModeUI();
+          }
+        }
+      });
+
+      thresholdSlider.addEventListener('input', (e) => {
+        updateThresholdUI(parseInt(e.target.value, 10));
+      });
+
+      speedSlider.addEventListener('input', (e) => {
+        updateSpeedUI(parseInt(e.target.value, 10));
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (gameState === 'playing') {
+          isTouchPressing = true;
+          e.preventDefault();
+        }
+      });
+      window.addEventListener('pointerup', () => { isTouchPressing = false; });
+      window.addEventListener('pointercancel', () => { isTouchPressing = false; });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          if (gameState === 'playing') {
+            isKeyPressing = true;
+            e.preventDefault();
+          }
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') isKeyPressing = false;
+      });
+
+      function openBoard() {
+        renderBoard();
+        boardOverlay.classList.remove('hidden');
+      }
+      function closeBoard() {
+        boardOverlay.classList.add('hidden');
+      }
+      btnOpenBoard.addEventListener('click', openBoard);
+      btnResultBoard.addEventListener('click', openBoard);
+      btnCloseBoard.addEventListener('click', closeBoard);
+      btnBoardDone.addEventListener('click', closeBoard);
+
+      btnClearBoard.addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY_BOARD); } catch (e) {}
+        renderBoard();
+      });
+
+      btnSaveScore.addEventListener('click', () => {
+        if (scoreSavedThisRound) return;
+        saveToBoard(playerNameInput.value, maxCmReached, score);
+        scoreSavedThisRound = true;
+        btnSaveScore.disabled = true;
+        btnSaveScore.classList.add('opacity-50');
+        saveFeedback.textContent = '✅ 已成功登錄排行榜！';
+      });
+
+      window.onload = function () {
+        updateThresholdUI(threshold);
+        updateSpeedUI(Math.round(gameSpeed * 100));
+        resizeCanvas();
+        resetGame();
+        updateModeUI();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
