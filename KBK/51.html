@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>門市等待時間挑戰賽｜5合1小遊戲大廳</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: linear-gradient(160deg, #FFF7ED 0%, #FFEDD5 45%, #F0FDFA 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 3D 翻牌效果（店內神祕配對） */
+    .perspective { perspective: 800px; }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card.flipped .flip-card-inner,
+    .flip-card.matched .flip-card-inner {
+      transform: rotateY(180deg);
+    }
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 1rem;
+    }
+    .flip-back {
+      background: linear-gradient(135deg, #0D9488, #14B8A6);
+      color: #fff;
+      font-size: 1.5rem;
+      box-shadow: 0 4px 10px rgba(13, 148, 136, 0.25);
+    }
+    .flip-front {
+      background: #ffffff;
+      border: 3px solid #FDBA74;
+      transform: rotateY(180deg);
+      font-size: 2.25rem;
+      box-shadow: 0 4px 10px rgba(251, 146, 60, 0.18);
+    }
+    .flip-card.matched .flip-front {
+      border-color: #10B981;
+      background: #ECFDF5;
+      opacity: 0.85;
+    }
+
+    /* 消除與按鈕動畫 */
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.28s ease-out forwards; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .animate-shake { animation: shake 0.28s ease-in-out; }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .animate-pulse-soft { animation: pulseSoft 2s infinite; }
+
+    /* 隱藏遊戲區塊滑動捲動干擾 */
+    .touch-none-area { touch-action: none; }
+
+    /* 碎紙花畫布 */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-10">
+
+  <!-- 碎紙花動畫層 -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-orange-100 shadow-sm">
+    <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="backLobbyBtn" onclick="goLobby()" class="hidden px-3 py-1.5 rounded-full bg-orange-100 text-orange-700 font-bold text-sm active:scale-95 transition">
+          ← 大廳
+        </button>
+        <div class="truncate">
+          <h1 id="headerStoreName" class="font-black text-base sm:text-lg text-slate-900 truncate">等待時間挑戰賽</h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-500 font-medium truncate">過關立即解鎖現場加購優惠</p>
+        </div>
+      </div>
+      <button id="soundToggleBtn" onclick="toggleSound()" class="shrink-0 w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-lg active:scale-90 transition" title="開關音效">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-4">
+
+    <!-- ==================== 1. 遊戲大廳 (LOBBY) ==================== -->
+    <section id="lobbyScreen" class="space-y-4">
+      <!-- 歡迎橫幅與破關進度 -->
+      <div class="rounded-3xl bg-gradient-to-br from-orange-500 via-amber-500 to-rose-500 p-5 text-white shadow-lg shadow-orange-200 relative overflow-hidden">
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur px-3 py-1 rounded-full text-xs font-bold mb-2">
+            <span>🎯</span>
+            <span id="lobbyBadgeText">今日限定・現場領券</span>
+          </div>
+          <h2 class="text-xl font-black leading-snug mb-1">選一關挑戰，把好康帶回家！</h2>
+          <p class="text-xs text-orange-50 mb-3">等待 3–5 分鐘剛剛好，破關出示畫面即可加購</p>
+
+          <!-- 破關集章進度條 -->
+          <div class="bg-white/20 rounded-2xl p-3">
+            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span>已破關：<span id="clearedCountText">0</span> / 5 關</span>
+              <span id="bonusStatusText" class="text-yellow-100">破關 2 關升級神秘大獎 ✨</span>
+            </div>
+            <div class="w-full h-2.5 bg-black/15 rounded-full overflow-hidden">
+              <div id="clearedProgressBar" class="h-full bg-yellow-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="absolute -right-4 -bottom-4 text-7xl opacity-20 pointer-events-none">🎁</div>
+      </div>
+
+      <!-- 雙關升級提示（達成後顯示） -->
+      <div id="lobbyBonusBanner" class="hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-3.5 shadow-md flex items-center justify-between gap-2 animate-pop">
+        <div>
+          <p class="text-xs font-bold text-emerald-100">🏆 恭喜達成雙關挑戰！</p>
+          <p id="lobbyBonusRewardText" class="text-sm font-black">加購任一商品再享 95 折 / 贈小禮</p>
+        </div>
+        <span class="px-2.5 py-1 bg-white/25 rounded-xl text-xs font-black shrink-0">已解鎖</span>
+      </div>
+
+      <!-- 5 大遊戲卡片列表 -->
+      <div id="gameCardsContainer" class="grid grid-cols-1 gap-3"></div>
+
+      <!-- 排行榜區塊 -->
+      <div class="bg-white rounded-3xl p-4 shadow-sm border border-orange-100 mt-2">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-black text-base text-slate-800 flex items-center gap-1.5">
+            <span>🏆</span> 本機英雄榜 (Top 5)
+          </h3>
+          <span class="text-[11px] text-slate-400 font-medium">挑戰最高分！</span>
+        </div>
+        <!-- 分頁按鈕 -->
+        <div id="leaderboardTabs" class="flex gap-1.5 overflow-x-auto pb-2 mb-2 no-scrollbar"></div>
+        <!-- 排名列表 -->
+        <div id="leaderboardList" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 遊戲遊玩畫面 ==================== -->
+    <section id="gameScreen" class="hidden space-y-3">
+      <!-- 遊戲資訊列 -->
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-orange-100 flex items-center justify-between gap-2">
+        <div>
+          <h2 id="activeGameTitle" class="font-black text-base text-slate-800">遊戲名稱</h2>
+          <p id="activeGameGoal" class="text-xs text-slate-500">目標說明</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl text-center min-w-[58px]">
+            <div class="text-[10px] text-amber-600 font-bold" id="stat1Label">時間</div>
+            <div class="text-sm font-black text-amber-800" id="stat1Value">60</div>
+          </div>
+          <div class="bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-xl text-center min-w-[58px]">
+            <div class="text-[10px] text-teal-600 font-bold" id="stat2Label">分數</div>
+            <div class="text-sm font-black text-teal-800" id="stat2Value">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 動態遊戲舞台 -->
+      <div id="gameStage" class="bg-white rounded-3xl p-4 shadow-md border border-orange-100 min-h-[380px] flex flex-col justify-center items-center relative overflow-hidden">
+        <!-- 由 JS 動態注入各遊戲內容 -->
+      </div>
+
+      <!-- 底部控制提示與重玩按鈕 -->
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="restartCurrentGame()" class="flex-1 py-3 rounded-2xl bg-slate-800 text-white font-bold text-sm shadow active:scale-95 transition">
+          🔄 重新開始本關
+        </button>
+        <button onclick="goLobby()" class="flex-1 py-3 rounded-2xl bg-white border border-slate-200 text-slate-700 font-bold text-sm shadow-sm active:scale-95 transition">
+          🏠 換其他遊戲
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 3. 破關獎勵與優惠券彈窗 ==================== -->
+  <div id="rewardModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden animate-pop my-auto">
+      <!-- 頂部慶祝區 -->
+      <div class="bg-gradient-to-br from-orange-500 via-amber-500 to-rose-500 text-white p-5 text-center relative">
+        <div class="text-4xl mb-1">🎉</div>
+        <h3 class="text-2xl font-black tracking-tight">挑戰成功！</h3>
+        <p id="modalGameSummary" class="text-xs text-orange-100 font-medium mt-1">分數 100 分・用時 22 秒</p>
+      </div>
+
+      <div class="p-4 space-y-4">
+        <!-- 連破 2 關升級提示 -->
+        <div id="modalBonusAlert" class="hidden bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-2.5 text-center">
+          <p class="text-xs font-black text-emerald-700">✨ 已解鎖連破 2 關升級大獎！結帳可疊加/升級優惠</p>
+        </div>
+
+        <!-- 優惠券卡片（專供店員核銷） -->
+        <div class="rounded-2xl border-2 border-dashed border-orange-400 bg-orange-50/70 p-4 text-center relative">
+          <div class="inline-block bg-orange-500 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full mb-2">
+            現場加購限定券
+          </div>
+          <div id="couponEmoji" class="text-4xl mb-1">☕</div>
+          <h4 id="couponProduct" class="text-lg font-black text-slate-900 leading-tight">招牌拿鐵加購券</h4>
+          <p id="couponDesc" class="text-xs text-slate-600 mt-0.5 mb-2">出示本畫面享破關專屬優惠價</p>
+
+          <div class="flex items-baseline justify-center gap-2 mb-2">
+            <span id="couponOriginalPrice" class="text-sm text-slate-400 line-through font-bold">原價 $120</span>
+            <span id="couponRewardPrice" class="text-2xl font-black text-rose-600">加購價 $89</span>
+          </div>
+
+          <div class="bg-white rounded-xl py-2 px-3 border border-orange-200 flex items-center justify-between text-xs mb-2">
+            <span class="text-slate-500 font-bold">核銷代碼</span>
+            <span id="couponCode" class="font-mono font-black text-slate-800 tracking-wider text-sm">WIN-8901</span>
+          </div>
+
+          <div class="text-xs font-bold text-rose-600 flex items-center justify-center gap-1">
+            <span>⏱ 限現場結帳出示・剩餘</span>
+            <span id="couponCountdown" class="font-mono text-sm">10:00</span>
+          </div>
+        </div>
+
+        <!-- 排行榜暱稱登錄 -->
+        <div id="nicknameSection" class="bg-slate-50 rounded-2xl p-3 border border-slate-200">
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">🏆 留下暱稱，登上英雄榜：</label>
+          <div class="flex gap-2">
+            <input id="playerNickname" type="text" maxlength="10" placeholder="例如：小美、咖啡控"
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400" />
+            <button onclick="saveCurrentScore()" id="saveScoreBtn" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-bold active:scale-95 transition shrink-0">
+              登錄
+            </button>
+          </div>
+        </div>
+
+        <!-- 動作按鈕 -->
+        <div class="flex gap-2">
+          <button id="redeemBtn" onclick="askRedeemConfirm()" class="flex-1 py-3 rounded-2xl bg-rose-600 text-white font-black text-sm shadow active:scale-95 transition">
+            店員核銷
+          </button>
+          <button onclick="closeRewardModal()" class="flex-1 py-3 rounded-2xl bg-slate-200 text-slate-800 font-bold text-sm active:scale-95 transition">
+            回大廳再玩
+          </button>
+        </div>
+
+        <!-- 自訂二次確認核銷條（取代 confirm()） -->
+        <div id="redeemConfirmBar" class="hidden bg-rose-50 border border-rose-300 rounded-2xl p-3 text-center space-y-2">
+          <p class="text-xs font-bold text-rose-800">確認已由現場店員檢查並核銷此優惠券？</p>
+          <div class="flex gap-2">
+            <button onclick="confirmRedeem()" class="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-black">確認核銷</button>
+            <button onclick="cancelRedeem()" class="flex-1 py-2 rounded-xl bg-white border border-slate-300 text-slate-600 text-xs font-bold">取消</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 失敗/時間到提示小彈窗 -->
+  <div id="failModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 text-center shadow-2xl animate-pop">
+      <div class="text-4xl mb-2">😅</div>
+      <h3 class="text-xl font-black text-slate-800">差一點點就過關！</h3>
+      <p id="failMessage" class="text-sm text-slate-500 mt-1 mb-4">再挑戰一次一定可以！</p>
+      <div class="flex gap-2">
+        <button onclick="closeFailAndRetry()" class="flex-1 py-3 rounded-2xl bg-orange-500 text-white font-black text-sm active:scale-95 transition">再試一次</button>
+        <button onclick="closeFailAndLobby()" class="flex-1 py-3 rounded-2xl bg-slate-200 text-slate-700 font-bold text-sm active:scale-95 transition">換一關</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量 Toast 提示 -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-slate-900/90 text-white px-4 py-2.5 rounded-full text-xs font-bold shadow-lg whitespace-nowrap"></div>
+
+  <script>
+    /*************************************************************************
+     * 🏪 門市設定區 (CONFIG) — 以後換檔期、改店名、換加購商品只要改這裡！
+     *************************************************************************/
+    const CONFIG = {
+      storeName: "好時光選物・等待時間挑戰賽",
+      subtitle: "3分鐘破關・現場解鎖隱藏加購優惠",
+      badgeText: "今日限定・現場領券",
+      bonusRequirement: 2, // 破關幾關可升級神秘大獎
+      bonusRewardText: "加購任意商品再折 $20 或贈品牌小禮",
+
+      // 5 款遊戲的名稱、難度、商品 Emoji 與破關獎勵
+      games: [
+        {
+          id: "match",
+          title: "限時快手清倉",
+          shortTitle: "清倉",
+          icon: "⚡",
+          stars: "★☆☆",
+          desc: "60 秒內消除所有成對商品",
+          rewardPreview: "熱銷拿鐵加購 $89",
+          coupon: {
+            emoji: "☕",
+            product: "招牌黑糖拿鐵",
+            desc: "任一消費加購享專屬 75 折",
+            originalPrice: "原價 $120",
+            rewardPrice: "加購價 $89",
+            codePrefix: "LATTE"
+          },
+          items: ["☕", "🥐", "🍪", "🧁", "🧃", "🍫", "🍩", "🥪"]
+        },
+        {
+          id: "catch",
+          title: "接住好康雨",
+          shortTitle: "接好康",
+          icon: "🧺",
+          stars: "★★☆",
+          desc: "左右滑動籃子，集滿 100 分或撐過 30 秒",
+          rewardPreview: "手作甜點折 $25",
+          coupon: {
+            emoji: "🍰",
+            product: "法式手作生乳捲",
+            desc: "現場結帳出示現折 $25",
+            originalPrice: "原價 $95",
+            rewardPrice: "破關價 $70",
+            codePrefix: "CAKE"
+          },
+          goodItems: ["☕", "🍪", "🎁", "💰"],
+          badItem: "💣"
+        },
+        {
+          id: "memory",
+          title: "店內神祕配對",
+          shortTitle: "翻牌",
+          icon: "🃏",
+          stars: "★★☆",
+          desc: "翻開卡片找出 6 對相同商品",
+          rewardPreview: "人氣餅乾買一送一",
+          coupon: {
+            emoji: "🍪",
+            product: "海鹽奶油曲奇餅",
+            desc: "限量加購・買一送一（第二包免費）",
+            originalPrice: "原價 $110",
+            rewardPrice: "雙包價 $55",
+            codePrefix: "COOKIE"
+          },
+          items: ["🍪", "🍵", "🥐", "🍓", "🥛", "🍯"]
+        },
+        {
+          id: "whack",
+          title: "抓出隱藏驚喜",
+          shortTitle: "抓驚喜",
+          icon: "🔨",
+          stars: "★☆☆",
+          desc: "30 秒內狂點指定目標達 120 分",
+          rewardPreview: "神秘體驗包 $19 加購",
+          coupon: {
+            emoji: "🎁",
+            product: "品牌明星隨身包",
+            desc: "超值銅板價加購，每人限換一組",
+            originalPrice: "原價 $69",
+            rewardPrice: "銅板價 $19",
+            codePrefix: "GIFT"
+          },
+          targetItem: "🎁",
+          wrongItem: "🌵"
+        },
+        {
+          id: "merge",
+          title: "合成大商品",
+          shortTitle: "2048",
+          icon: "🧩",
+          stars: "★★★",
+          desc: "滑動合併相同等級，合出 64 豪華套餐即破關",
+          rewardPreview: "雙人套餐現折 $50",
+          coupon: {
+            emoji: "🍱",
+            product: "豪華午茶雙人組",
+            desc: "過關最高榮譽・現場現折 $50",
+            originalPrice: "原價 $299",
+            rewardPrice: "冠軍價 $249",
+            codePrefix: "VIP"
+          },
+          winTarget: 64,
+          levels: {
+            2: { icon: "🫘", label: "2" },
+            4: { icon: "☕", label: "4" },
+            8: { icon: "🥛", label: "8" },
+            16: { icon: "🥐", label: "16" },
+            32: { icon: "🍰", label: "32" },
+            64: { icon: "🍱", label: "64" },
+            128: { icon: "👑", label: "128" }
+          }
+        }
+      ]
+    };
+
+    /*************************************************************************
+     * 全域狀態管理與音效引擎 (Web Audio API，零外部音檔)
+     *************************************************************************/
+    let soundEnabled = true;
+    let audioCtx = null;
+    let activeGameId = null;
+    let activeTimer = null;
+    let activeRaf = null;
+    let currentLeaderboardTab = CONFIG.games[0].id;
+    let lastWinResult = null;
+    let couponInterval = null;
+    let redeemedSet = new Set();
+
+    // 從 localStorage 讀取已破關紀錄與排行榜
+    const STORAGE_CLEARED = "arcade_cleared_games_v1";
+    const STORAGE_SCORES = "arcade_leaderboards_v1";
+
+    function getClearedGames() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_CLEARED) || "[]");
+      } catch { return []; }
+    }
+    function markGameCleared(gameId) {
+      const list = new Set(getClearedGames());
+      list.add(gameId);
+      localStorage.setItem(STORAGE_CLEARED, JSON.stringify([...list]));
+      updateLobbyProgress();
+    }
+    function getLeaderboards() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_SCORES) || "{}");
+      } catch { return {}; }
+    }
+    function saveScoreToLeaderboard(gameId, nickname, score, detail) {
+      const all = getLeaderboards();
+      if (!all[gameId]) all[gameId] = [];
+      all[gameId].push({
+        name: nickname.trim() || "神祕挑戰者",
+        score: Number(score) || 0,
+        detail: detail || "",
+        date: new Date().toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })
+      });
+      all[gameId].sort((a, b) => b.score - a.score);
+      all[gameId] = all[gameId].slice(0, 5);
+      localStorage.setItem(STORAGE_SCORES, JSON.stringify(all));
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freq, duration = 0.1, type = "sine", vol = 0.12) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSfx(kind) {
+      if (kind === "tap") playTone(520, 0.06, "triangle", 0.09);
+      else if (kind === "good") { playTone(660, 0.08, "sine", 0.11); setTimeout(() => playTone(880, 0.12, "sine", 0.1), 50); }
+      else if (kind === "bad") playTone(190, 0.18, "sawtooth", 0.09);
+      else if (kind === "win") {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.22, "triangle", 0.13), i * 110));
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundToggleBtn").textContent = soundEnabled ? "🔊" : "🔇";
+      showToast(soundEnabled ? "已開啟音效" : "已靜音");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2200);
+    }
+
+    /*************************************************************************
+     * 初始化與大廳畫面渲染
+     *************************************************************************/
+    function initApp() {
+      document.getElementById("headerStoreName").textContent = CONFIG.storeName;
+      document.getElementById("headerSubtitle").textContent = CONFIG.subtitle;
+      document.getElementById("lobbyBadgeText").textContent = CONFIG.badgeText;
+      document.getElementById("lobbyBonusRewardText").textContent = CONFIG.bonusRewardText;
+
+      renderGameCards();
+      renderLeaderboardTabs();
+      renderLeaderboardList();
+      updateLobbyProgress();
+    }
+
+    function updateLobbyProgress() {
+      const cleared = getClearedGames();
+      const count = cleared.length;
+      document.getElementById("clearedCountText").textContent = count;
+      document.getElementById("clearedProgressBar").style.width = `${Math.min(100, (count / CONFIG.games.length) * 100)}%`;
+
+      const bonusBanner = document.getElementById("lobbyBonusBanner");
+      const bonusStatusText = document.getElementById("bonusStatusText");
+      if (count >= CONFIG.bonusRequirement) {
+        bonusBanner.classList.remove("hidden");
+        bonusStatusText.textContent = "已解鎖升級大獎 ✨";
+      } else {
+        bonusBanner.classList.add("hidden");
+        bonusStatusText.textContent = `再破 ${CONFIG.bonusRequirement - count} 關升級大獎 ✨`;
+      }
+      renderGameCards();
+    }
+
+    function renderGameCards() {
+      const cleared = new Set(getClearedGames());
+      const container = document.getElementById("gameCardsContainer");
+      container.innerHTML = CONFIG.games.map(g => {
+        const isDone = cleared.has(g.id);
+        return `
+          <button onclick="startGame('${g.id}')" class="w-full text-left bg-white rounded-2xl p-4 shadow-sm border-2 ${isDone ? 'border-emerald-300' : 'border-orange-100'} hover:border-orange-400 active:scale-[0.98] transition flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-100 to-amber-100 flex items-center justify-center text-3xl shrink-0 shadow-inner">
+              ${g.icon}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <h4 class="font-black text-base text-slate-800 truncate">${g.title}</h4>
+                ${isDone ? '<span class="text-[10px] bg-emerald-100 text-emerald-700 font-black px-2 py-0.5 rounded-full shrink-0">已通關</span>' : ''}
+              </div>
+              <div class="text-xs text-amber-500 font-bold tracking-widest mt-0.5">${g.stars}</div>
+              <p class="text-xs text-slate-500 truncate mt-0.5">${g.desc}</p>
+              <div class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-black">
+                <span>🎁</span><span>${g.rewardPreview}</span>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center font-black shrink-0">›</div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderLeaderboardTabs() {
+      const tabs = document.getElementById("leaderboardTabs");
+      tabs.innerHTML = CONFIG.games.map(g => {
+        const active = g.id === currentLeaderboardTab;
+        return `
+          <button onclick="switchLeaderboardTab('${g.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${active ? 'bg-orange-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            ${g.icon} ${g.shortTitle}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function switchLeaderboardTab(gameId) {
+      currentLeaderboardTab = gameId;
+      renderLeaderboardTabs();
+      renderLeaderboardList();
+    }
+
+    function renderLeaderboardList() {
+      const all = getLeaderboards();
+      const rows = all[currentLeaderboardTab] || [];
+      const listEl = document.getElementById("leaderboardList");
+      if (rows.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-5 text-slate-400 text-xs font-medium bg-slate-50 rounded-2xl">還沒有挑戰紀錄，快來當第一位冠軍吧！</div>`;
+        return;
+      }
+      const medals = ["🥇", "🥈", "🥉", "4", "5"];
+      listEl.innerHTML = rows.map((r, i) => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl ${i === 0 ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 text-center font-black text-sm">${medals[i]}</span>
+            <div class="truncate">
+              <div class="font-bold text-slate-800 text-sm truncate">${escapeHtml(r.name)}</div>
+              <div class="text-[10px] text-slate-400">${r.date} ${r.detail ? '・' + escapeHtml(r.detail) : ''}</div>
+            </div>
+          </div>
+          <span class="font-black text-orange-600 text-sm shrink-0">${r.score} 分</span>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[s]));
+    }
+
+    /*************************************************************************
+     * 畫面切換與清理計時器
+     *************************************************************************/
+    function cleanupGameLoop() {
+      if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+      if (activeRaf) { cancelAnimationFrame(activeRaf); activeRaf = null; }
+    }
+
+    function goLobby() {
+      cleanupGameLoop();
+      activeGameId = null;
+      document.getElementById("lobbyScreen").classList.remove("hidden");
+      document.getElementById("gameScreen").classList.add("hidden");
+      document.getElementById("backLobbyBtn").classList.add("hidden");
+      updateLobbyProgress();
+      renderLeaderboardList();
+    }
+
+    function startGame(gameId) {
+      ensureAudio();
+      playSfx("tap");
+      cleanupGameLoop();
+      activeGameId = gameId;
+
+      const game = CONFIG.games.find(g => g.id === gameId);
+      document.getElementById("lobbyScreen").classList.add("hidden");
+      document.getElementById("gameScreen").classList.remove("hidden");
+      document.getElementById("backLobbyBtn").classList.remove("hidden");
+      document.getElementById("activeGameTitle").textContent = `${game.icon} ${game.title}`;
+      document.getElementById("activeGameGoal").textContent = game.desc;
+
+      if (gameId === "match") initMatchGame(game);
+      else if (gameId === "catch") initCatchGame(game);
+      else if (gameId === "memory") initMemoryGame(game);
+      else if (gameId === "whack") initWhackGame(game);
+      else if (gameId === "merge") initMergeGame(game);
+    }
+
+    function restartCurrentGame() {
+      if (activeGameId) startGame(activeGameId);
+    }
+
+    function setStats(l1, v1, l2, v2) {
+      document.getElementById("stat1Label").textContent = l1;
+      document.getElementById("stat1Value").textContent = v1;
+      document.getElementById("stat2Label").textContent = l2;
+      document.getElementById("stat2Value").textContent = v2;
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    /*************************************************************************
+     * 遊戲 1：限時快手清倉 (4x4 配對消除，60秒內清光)
+     *************************************************************************/
+    function initMatchGame(game) {
+      const stage = document.getElementById("gameStage");
+      let timeLeft = 60;
+      let score = 0;
+      let selectedIdx = null;
+      let board = shuffle([...game.items, ...game.items]).map((icon, idx) => ({ idx, icon, cleared: false }));
+      setStats("剩餘秒", timeLeft, "分數", score);
+
+      function render() {
+        stage.innerHTML = `
+          <div class="w-full grid grid-cols-4 gap-2.5 max-w-[320px] mx-auto">
+            ${board.map((tile, i) => `
+              <button data-i="${i}" class="aspect-square rounded-2xl text-3xl flex items-center justify-center transition-all duration-150 ${
+                tile.cleared
+                  ? 'bg-emerald-50 border-2 border-dashed border-emerald-200 opacity-30 scale-90 pointer-events-none'
+                  : selectedIdx === i
+                    ? 'bg-amber-200 border-4 border-orange-500 scale-105 shadow-md'
+                    : 'bg-orange-50 border-2 border-orange-200 active:scale-95 hover:bg-orange-100'
+              }">${tile.cleared ? '✓' : tile.icon}</button>
+            `).join("")}
+          </div>
+          <p class="text-xs text-slate-400 font-medium mt-4">點選兩個相同的商品即可消除！</p>
+        `;
+        stage.querySelectorAll("button[data-i]").forEach(btn => {
+          btn.onclick = () => onTileClick(Number(btn.dataset.i), btn);
+        });
+      }
+
+      function onTileClick(i, btnEl) {
+        if (board[i].cleared || selectedIdx === i) {
+          if (selectedIdx === i) { selectedIdx = null; render(); }
+          return;
+        }
+        playSfx("tap");
+        if (selectedIdx === null) {
+          selectedIdx = i;
+          render();
+          return;
+        }
+        const first = selectedIdx;
+        if (board[first].icon === board[i].icon) {
+          playSfx("good");
+          board[first].cleared = true;
+          board[i].cleared = true;
+          selectedIdx = null;
+          score += 20;
+          setStats("剩餘秒", timeLeft, "分數", score);
+          render();
+
+          if (board.every(t => t.cleared)) {
+            cleanupGameLoop();
+            const bonusScore = score + timeLeft * 3;
+            triggerWin(game, bonusScore, `剩餘 ${timeLeft} 秒完成`);
+          }
+        } else {
+          playSfx("bad");
+          btnEl.classList.add("animate-shake", "border-rose-400");
+          selectedIdx = null;
+          setTimeout(() => render(), 220);
+        }
+      }
+
+      render();
+      activeTimer = setInterval(() => {
+        timeLeft--;
+        setStats("剩餘秒", timeLeft, "分數", score);
+        if (timeLeft <= 0) {
+          cleanupGameLoop();
+          triggerFail("時間到了！手速再快一點就能清倉成功囉～");
+        }
+      }, 1000);
+    }
+
+    /*************************************************************************
+     * 遊戲 2：接住好康雨 (Canvas 接物遊戲，30秒或100分通關)
+     *************************************************************************/
+    function initCatchGame(game) {
+      const stage = document.getElementById("gameStage");
+      stage.innerHTML = `
+        <div class="w-full relative touch-none-area">
+          <canvas id="catchCanvas" class="w-full rounded-2xl bg-gradient-to-b from-sky-100 via-sky-50 to-amber-50 border-2 border-sky-200 block"></canvas>
+          <p class="text-center text-xs text-slate-400 font-medium mt-2">手指在畫面上左右滑動接住商品・躲開 💣</p>
+        </div>
+      `;
+
+      const canvas = document.getElementById("catchCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = Math.min(340, stage.clientWidth - 20);
+      const H = 320;
+      canvas.width = W;
+      canvas.height = H;
+
+      let timeLeft = 30;
+      let score = 0;
+      let basketX = W / 2;
+      const basketW = 64;
+      const basketY = H - 36;
+      let drops = [];
+      let spawnCount = 0;
+
+      setStats("剩餘秒", timeLeft, "分數", score);
+
+      function updateBasketFromClientX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        const relX = (clientX - rect.left) * (W / rect.width);
+        basketX = Math.max(basketW / 2, Math.min(W - basketW / 2, relX));
+      }
+
+      canvas.addEventListener("pointermove", e => updateBasketFromClientX(e.clientX));
+      canvas.addEventListener("pointerdown", e => updateBasketFromClientX(e.clientX));
+      canvas.addEventListener("touchmove", e => {
+        if (e.touches[0]) { e.preventDefault(); updateBasketFromClientX(e.touches[0].clientX); }
+      }, { passive: false });
+
+      activeTimer = setInterval(() => {
+        timeLeft--;
+        setStats("剩餘秒", timeLeft, "分數", score);
+        if (timeLeft <= 0) {
+          cleanupGameLoop();
+          if (score >= 40) triggerWin(game, score, `成功存活 30 秒`);
+          else triggerFail(`目前 ${score} 分，再多接一點就過關囉！`);
+        }
+      }, 1000);
+
+      function loop() {
+        spawnCount++;
+        const fever = timeLeft <= 8;
+        if (spawnCount % (fever ? 16 : 26) === 0) {
+          const isBomb = Math.random() < (fever ? 0.16 : 0.24);
+          const emoji = isBomb ? game.badItem : game.goodItems[Math.floor(Math.random() * game.goodItems.length)];
+          drops.push({
+            x: 24 + Math.random() * (W - 48),
+            y: -20,
+            speed: (fever ? 3.4 : 2.3) + Math.random() * 1.4,
+            isBomb,
+            emoji
+          });
+        }
+
+        ctx.clearRect(0, 0, W, H);
+        if (fever) {
+          ctx.fillStyle = "rgba(251, 191, 36, 0.15)";
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // 繪製掉落物
+        ctx.font = "28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const d = drops[i];
+          d.y += d.speed;
+          ctx.fillText(d.emoji, d.x, d.y);
+
+          if (d.y > basketY - 18 && d.y < basketY + 18 && Math.abs(d.x - basketX) < basketW / 2 + 12) {
+            if (d.isBomb) {
+              playSfx("bad");
+              score = Math.max(0, score - 15);
+            } else {
+              playSfx("good");
+              score += 10;
+            }
+            setStats("剩餘秒", timeLeft, "分數", score);
+            drops.splice(i, 1);
+
+            if (score >= 100) {
+              cleanupGameLoop();
+              triggerWin(game, score + timeLeft * 2, `提前達標！剩餘 ${timeLeft} 秒`);
+              return;
+            }
+          } else if (d.y > H + 30) {
+            drops.splice(i, 1);
+          }
+        }
+
+        // 繪製購物籃
+        ctx.font = "42px sans-serif";
+        ctx.fillText("🧺", basketX, basketY);
+
+        activeRaf = requestAnimationFrame(loop);
+      }
+      activeRaf = requestAnimationFrame(loop);
+    }
+
+    /*************************************************************************
+     * 遊戲 3：店內神祕配對 (3x4 記憶翻牌，CSS 3D 翻轉)
+     *************************************************************************/
+    function initMemoryGame(game) {
+      const stage = document.getElementById("gameStage");
+      let seconds = 0;
+      let steps = 0;
+      let lock = false;
+      let flippedIndices = [];
+      let matchedCount = 0;
+      const cards = shuffle([...game.items, ...game.items]);
+
+      setStats("用時秒", seconds, "步數", steps);
+
+      stage.innerHTML = `
+        <div class="w-full grid grid-cols-3 gap-2.5 max-w-[300px] mx-auto">
+          ${cards.map((icon, i) => `
+            <div class="aspect-square perspective cursor-pointer flip-card" data-i="${i}">
+              <div class="flip-card-inner">
+                <div class="flip-face flip-back">?</div>
+                <div class="flip-face flip-front">${icon}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <p class="text-xs text-slate-400 font-medium mt-4">記住商品位置，找出全部 6 對！</p>
+      `;
+
+      const cardEls = stage.querySelectorAll(".flip-card");
+      cardEls.forEach(el => {
+        el.onclick = () => {
+          const i = Number(el.dataset.i);
+          if (lock || el.classList.contains("flipped") || el.classList.contains("matched")) return;
+          playSfx("tap");
+          el.classList.add("flipped");
+          flippedIndices.push(i);
+
+          if (flippedIndices.length === 2) {
+            steps++;
+            setStats("用時秒", seconds, "步數", steps);
+            lock = true;
+            const [a, b] = flippedIndices;
+            if (cards[a] === cards[b]) {
+              playSfx("good");
+              setTimeout(() => {
+                cardEls[a].classList.add("matched");
+                cardEls[b].classList.add("matched");
+                matchedCount++;
+                flippedIndices = [];
+                lock = false;
+                if (matchedCount === game.items.length) {
+                  cleanupGameLoop();
+                  const score = Math.max(50, 220 - steps * 6 - seconds * 2);
+                  triggerWin(game, score, `共花 ${steps} 步 / ${seconds} 秒`);
+                }
+              }, 350);
+            } else {
+              playSfx("bad");
+              setTimeout(() => {
+                cardEls[a].classList.remove("flipped");
+                cardEls[b].classList.remove("flipped");
+                flippedIndices = [];
+                lock = false;
+              }, 700);
+            }
+          }
+        };
+      });
+
+      activeTimer = setInterval(() => {
+        seconds++;
+        setStats("用時秒", seconds, "步數", steps);
+      }, 1000);
+    }
+
+    /*************************************************************************
+     * 遊戲 4：抓出隱藏驚喜 (3x3 反應打地鼠，30秒達120分)
+     *************************************************************************/
+    function initWhackGame(game) {
+      const stage = document.getElementById("gameStage");
+      let timeLeft = 30;
+      let score = 0;
+      let holes = Array(9).fill(null); // null | 'target' | 'wrong'
+      setStats("剩餘秒", timeLeft, "分數", score);
+
+      stage.innerHTML = `
+        <div class="w-full grid grid-cols-3 gap-3 max-w-[300px] mx-auto">
+          ${holes.map((_, i) => `
+            <button data-i="${i}" class="aspect-square rounded-2xl bg-amber-100/80 border-b-4 border-amber-300 flex items-center justify-center text-4xl active:scale-90 transition shadow-inner"></button>
+          `).join("")}
+        </div>
+        <p class="text-xs text-slate-500 font-bold mt-4">狂點 ${game.targetItem} 加 15 分・避開 ${game.wrongItem} 扣 10 分</p>
+      `;
+
+      const btns = stage.querySelectorAll("button[data-i]");
+      btns.forEach(btn => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.i);
+          if (!holes[i]) return;
+          if (holes[i] === "target") {
+            playSfx("good");
+            score += 15;
+          } else {
+            playSfx("bad");
+            score = Math.max(0, score - 10);
+          }
+          holes[i] = null;
+          renderHoles();
+          setStats("剩餘秒", timeLeft, "分數", score);
+          if (score >= 120) {
+            cleanupGameLoop();
+            triggerWin(game, score + timeLeft * 2, `手眼超快！剩餘 ${timeLeft} 秒`);
+          }
+        };
+      });
+
+      function renderHoles() {
+        btns.forEach((btn, i) => {
+          if (holes[i] === "target") {
+            btn.textContent = game.targetItem;
+            btn.className = "aspect-square rounded-2xl bg-emerald-100 border-b-4 border-emerald-400 flex items-center justify-center text-4xl active:scale-90 transition shadow-md";
+          } else if (holes[i] === "wrong") {
+            btn.textContent = game.wrongItem;
+            btn.className = "aspect-square rounded-2xl bg-rose-100 border-b-4 border-rose-300 flex items-center justify-center text-4xl active:scale-90 transition";
+          } else {
+            btn.textContent = "";
+            btn.className = "aspect-square rounded-2xl bg-amber-100/70 border-b-4 border-amber-200 flex items-center justify-center text-4xl transition shadow-inner";
+          }
+        });
+      }
+
+      let tick = 0;
+      activeTimer = setInterval(() => {
+        tick++;
+        if (tick % 2 === 0) {
+          timeLeft--;
+          setStats("剩餘秒", timeLeft, "分數", score);
+          if (timeLeft <= 0) {
+            cleanupGameLoop();
+            triggerFail(`目前 ${score} 分，目標 120 分，再來一次！`);
+            return;
+          }
+        }
+        // 隨機冒出驚喜或仙人掌
+        const emptyIdx = holes.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
+        if (emptyIdx.length > 0 && Math.random() < 0.85) {
+          const pick = emptyIdx[Math.floor(Math.random() * emptyIdx.length)];
+          holes[pick] = Math.random() < 0.72 ? "target" : "wrong";
+          renderHoles();
+          setTimeout(() => {
+            if (holes[pick] !== null) {
+              holes[pick] = null;
+              renderHoles();
+            }
+          }, 950);
+        }
+      }, 500);
+    }
+
+    /*************************************************************************
+     * 遊戲 5：合成大商品 (迷你 2048，支援滑動與方向鈕，合出 64 即破關)
+     *************************************************************************/
+    function initMergeGame(game) {
+      const stage = document.getElementById("gameStage");
+      let grid = Array(4).fill(null).map(() => Array(4).fill(0));
+      let score = 0;
+      let steps = 0;
+
+      function addRandom() {
+        const empties = [];
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (grid[r][c] === 0) empties.push([r, c]);
+        if (empties.length === 0) return;
+        const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+        grid[r][c] = Math.random() < 0.8 ? 2 : 4;
+      }
+
+      addRandom();
+      addRandom();
+
+      function slideLine(line) {
+        let arr = line.filter(v => v !== 0);
+        for (let i = 0; i < arr.length - 1; i++) {
+          if (arr[i] === arr[i + 1]) {
+            arr[i] *= 2;
+            score += arr[i];
+            arr.splice(i + 1, 1);
+          }
+        }
+        while (arr.length < 4) arr.push(0);
+        return arr;
+      }
+
+      function move(dir) {
+        const before = JSON.stringify(grid);
+        if (dir === "left") {
+          for (let r = 0; r < 4; r++) grid[r] = slideLine(grid[r]);
+        } else if (dir === "right") {
+          for (let r = 0; r < 4; r++) grid[r] = slideLine([...grid[r]].reverse()).reverse();
+        } else if (dir === "up") {
+          for (let c = 0; c < 4; c++) {
+            const col = slideLine([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+            for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+          }
+        } else if (dir === "down") {
+          for (let c = 0; c < 4; c++) {
+            const col = slideLine([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]).reverse();
+            for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+          }
+        }
+        if (JSON.stringify(grid) !== before) {
+          playSfx("tap");
+          steps++;
+          addRandom();
+          render();
+          checkStatus();
+        }
+      }
+
+      function checkStatus() {
+        const maxVal = Math.max(...grid.flat());
+        if (maxVal >= game.winTarget) {
+          triggerWin(game, score + 100, `只花 ${steps} 步合出 ${game.winTarget}！`);
+          return;
+        }
+        // 檢查是否死局
+        const hasEmpty = grid.flat().includes(0);
+        if (!hasEmpty) {
+          let canMerge = false;
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              if (c < 3 && grid[r][c] === grid[r][c + 1]) canMerge = true;
+              if (r < 3 && grid[r][c] === grid[r + 1][c]) canMerge = true;
+            }
+          }
+          if (!canMerge) triggerFail("盤面已滿無法移動，再挑戰一次吧！");
+        }
+      }
+
+      function render() {
+        setStats("步數", steps, "分數", score);
+        const colorMap = {
+          0: "bg-orange-100/50",
+          2: "bg-amber-50 border-amber-200",
+          4: "bg-amber-100 border-amber-300",
+          8: "bg-orange-200 border-orange-300",
+          16: "bg-orange-300 border-orange-400 text-white",
+          32: "bg-rose-400 border-rose-500 text-white",
+          64: "bg-emerald-500 border-emerald-600 text-white",
+          128: "bg-purple-500 border-purple-600 text-white"
+        };
+        stage.innerHTML = `
+          <div id="mergeBoard" class="w-full max-w-[290px] grid grid-cols-4 gap-2 bg-orange-200/70 p-2.5 rounded-2xl touch-none-area">
+            ${grid.flat().map(val => {
+              const info = game.levels[val];
+              return `
+                <div class="aspect-square rounded-xl border-2 flex flex-col items-center justify-center font-black transition ${colorMap[val] || colorMap[64]}">
+                  ${val === 0 ? '' : `<span class="text-2xl leading-none">${info ? info.icon : '⭐'}</span><span class="text-[10px] mt-0.5">${val}</span>`}
+                </div>
+              `;
+            }).join("")}
+          </div>
+          <!-- 手機友善方向按鈕 -->
+          <div class="grid grid-cols-3 gap-2 mt-3 w-44">
+            <div></div>
+            <button data-dir="up" class="h-10 rounded-xl bg-slate-100 font-black text-lg active:bg-orange-200">↑</button>
+            <div></div>
+            <button data-dir="left" class="h-10 rounded-xl bg-slate-100 font-black text-lg active:bg-orange-200">←</button>
+            <button data-dir="down" class="h-10 rounded-xl bg-slate-100 font-black text-lg active:bg-orange-200">↓</button>
+            <button data-dir="right" class="h-10 rounded-xl bg-slate-100 font-black text-lg active:bg-orange-200">→</button>
+          </div>
+        `;
+        stage.querySelectorAll("button[data-dir]").forEach(btn => {
+          btn.onclick = () => move(btn.dataset.dir);
+        });
+
+        // 支援觸控滑動
+        const boardEl = document.getElementById("mergeBoard");
+        let sx = 0, sy = 0;
+        boardEl.ontouchstart = e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
+        boardEl.ontouchend = e => {
+          const dx = e.changedTouches[0].clientX - sx;
+          const dy = e.changedTouches[0].clientY - sy;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+          if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? "right" : "left");
+          else move(dy > 0 ? "down" : "up");
+        };
+      }
+
+      render();
+    }
+
+    /*************************************************************************
+     * 共用破關獎勵彈窗、碎紙花與 10 分鐘核銷倒數
+     *************************************************************************/
+    function triggerWin(game, score, detail) {
+      playSfx("win");
+      launchConfetti();
+      markGameCleared(game.id);
+
+      const code = `${game.coupon.codePrefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+      lastWinResult = { game, score, detail, code };
+
+      document.getElementById("modalGameSummary").textContent = `獲得 ${score} 分・${detail}`;
+      document.getElementById("couponEmoji").textContent = game.coupon.emoji;
+      document.getElementById("couponProduct").textContent = game.coupon.product;
+      document.getElementById("couponDesc").textContent = game.coupon.desc;
+      document.getElementById("couponOriginalPrice").textContent = game.coupon.originalPrice;
+      document.getElementById("couponRewardPrice").textContent = game.coupon.rewardPrice;
+      document.getElementById("couponCode").textContent = code;
+
+      // 重設核銷與暱稱 UI
+      document.getElementById("redeemConfirmBar").classList.add("hidden");
+      const rBtn = document.getElementById("redeemBtn");
+      rBtn.disabled = false;
+      rBtn.textContent = "店員核銷";
+      rBtn.className = "flex-1 py-3 rounded-2xl bg-rose-600 text-white font-black text-sm shadow active:scale-95 transition";
+
+      document.getElementById("saveScoreBtn").disabled = false;
+      document.getElementById("saveScoreBtn").textContent = "登錄";
+      document.getElementById("playerNickname").value = "";
+
+      // 是否達成連破 2 關升級大獎
+      const clearedCount = getClearedGames().length;
+      if (clearedCount >= CONFIG.bonusRequirement) {
+        document.getElementById("modalBonusAlert").classList.remove("hidden");
+      } else {
+        document.getElementById("modalBonusAlert").classList.add("hidden");
+      }
+
+      // 啟動 10 分鐘現場倒數
+      if (couponInterval) clearInterval(couponInterval);
+      let secs = 600;
+      const updateClock = () => {
+        const m = String(Math.floor(secs / 60)).padStart(2, "0");
+        const s = String(secs % 60).padStart(2, "0");
+        document.getElementById("couponCountdown").textContent = `${m}:${s}`;
+      };
+      updateClock();
+      couponInterval = setInterval(() => {
+        secs = Math.max(0, secs - 1);
+        updateClock();
+      }, 1000);
+
+      document.getElementById("rewardModal").classList.remove("hidden");
+    }
+
+    function saveCurrentScore() {
+      if (!lastWinResult) return;
+      const name = document.getElementById("playerNickname").value.trim() || "神祕挑戰者";
+      saveScoreToLeaderboard(lastWinResult.game.id, name, lastWinResult.score, lastWinResult.detail);
+      currentLeaderboardTab = lastWinResult.game.id;
+      const btn = document.getElementById("saveScoreBtn");
+      btn.disabled = true;
+      btn.textContent = "已上榜";
+      playSfx("good");
+      showToast("🏆 已成功登錄英雄榜！");
+    }
+
+    function askRedeemConfirm() {
+      document.getElementById("redeemConfirmBar").classList.remove("hidden");
+    }
+    function cancelRedeem() {
+      document.getElementById("redeemConfirmBar").classList.add("hidden");
+    }
+    function confirmRedeem() {
+      if (lastWinResult) redeemedSet.add(lastWinResult.code);
+      document.getElementById("redeemConfirmBar").classList.add("hidden");
+      const rBtn = document.getElementById("redeemBtn");
+      rBtn.disabled = true;
+      rBtn.textContent = "✅ 已完成核銷";
+      rBtn.className = "flex-1 py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm opacity-90";
+      showToast("已由店員核銷完成！");
+    }
+
+    function closeRewardModal() {
+      if (couponInterval) clearInterval(couponInterval);
+      document.getElementById("rewardModal").classList.add("hidden");
+      goLobby();
+    }
+
+    function triggerFail(msg) {
+      playSfx("bad");
+      document.getElementById("failMessage").textContent = msg;
+      document.getElementById("failModal").classList.remove("hidden");
+    }
+    function closeFailAndRetry() {
+      document.getElementById("failModal").classList.add("hidden");
+      restartCurrentGame();
+    }
+    function closeFailAndLobby() {
+      document.getElementById("failModal").classList.add("hidden");
+      goLobby();
+    }
+
+    /*************************************************************************
+     * 碎紙花慶祝特效
+     *************************************************************************/
+    function launchConfetti() {
+      const canvas = document.getElementById("confettiCanvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ["#F97316", "#FBBF24", "#10B981", "#F43F5E", "#14B8A6", "#6366F1"];
+      const parts = Array.from({ length: 70 }, () => ({
+        x: canvas.width * 0.5,
+        y: canvas.height * 0.35,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 12 - 3,
+        size: 6 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 85 + Math.random() * 35
+      }));
+
+      function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        parts.forEach(p => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.life--;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size * 0.6);
+        });
+        if (alive) requestAnimationFrame(frame);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
